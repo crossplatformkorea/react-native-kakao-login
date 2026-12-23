@@ -428,10 +428,10 @@ const getKakaoShippingAddresses = async (): Promise<void> => {
 };
 
 const getKakaoServiceTerms = async (): Promise<void> => {
-  const serviceTerms: KakaoUserServiceTerms = await serviceTerms();
+  const terms: KakaoUserServiceTerms = await serviceTerms();
 
-  setResult(JSON.stringify(serviceTerms))
-}
+  setResult(JSON.stringify(terms));
+};
 
 const unlinkKakao = async (): Promise<void> => {
   const message = await unlink();
@@ -442,7 +442,7 @@ const unlinkKakao = async (): Promise<void> => {
 
 ### How to run example project
 
-Node.js 22.13 이상이 필요합니다. 예제는 상위 폴더의 라이브러리를 링크로 사용하므로, 라이브러리 코드를 수정하면 예제에 바로 반영됩니다.
+Node.js 22.13 이상의 22 버전, 24.3 이상의 24 버전 또는 26 이상이 필요합니다. 예제는 상위 폴더의 라이브러리를 링크로 사용하므로, 라이브러리 코드를 수정하면 예제에 바로 반영됩니다.
 
 1. `clone` 받은 레포에서 `KakaoLoginExample` 폴더로 이동해 필요한 모듈을 설치합니다
 
@@ -466,4 +466,5 @@ Node.js 22.13 이상이 필요합니다. 예제는 상위 폴더의 라이브러
    ```
 
 - `KAKAO_APP_KEY` 등 필요한 SDK 연동 설정은 기본으로 되어 있습니다.
+- 웹 예제의 샘플 REST API 키는 카카오에서 정지되어 로그인할 수 없습니다. `src/pages/Intro.web.tsx`의 `RestApiKey`를 본인 앱의 키로 바꿔 주세요.
 - 본인 앱의 키로 변경하고 테스트하셔도 무방합니다. 단 `PR`을 날리실 때는 되돌리고 날려주세요.
