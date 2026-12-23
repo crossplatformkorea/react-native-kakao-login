@@ -4,7 +4,10 @@ import {ConfigPlugin, createRunOncePlugin} from '@expo/config-plugins';
 
 export interface KakaoLoginPluginProps {
   kakaoAppKey: string;
+  /** Kakao iOS SDK version (CocoaPods). Defaults to the one this library pins. */
   overrideKakaoSDKVersion?: string;
+  /** Kakao Android SDK version. Defaults to the one this library pins. */
+  overrideKakaoAndroidSDKVersion?: string;
 }
 
 const withExpoConfigPlugins: ConfigPlugin<KakaoLoginPluginProps> = (

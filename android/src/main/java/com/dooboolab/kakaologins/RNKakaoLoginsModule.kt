@@ -1,19 +1,48 @@
 package com.dooboolab.kakaologins
 
 import com.facebook.react.bridge.*
+import com.kakao.sdk.auth.TokenManagerProvider
+import com.kakao.sdk.auth.model.OAuthToken
 import com.kakao.sdk.common.KakaoSdk.init
 import com.kakao.sdk.common.model.AuthError
 import com.kakao.sdk.user.UserApiClient
 import com.kakao.sdk.user.model.User
 import com.kakao.sdk.user.model.UserShippingAddresses
-import com.kakao.sdk.auth.TokenManagerProvider
 import java.text.SimpleDateFormat
 import java.util.*
 
 class RNKakaoLoginsModule(private val reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
-    private fun dateFormat(date: Date?): String {
-        val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss")
-        return sdf.format(date)
+    private fun dateFormat(date: Date?): String? {
+        // Locale.US keeps the digits ASCII. The device locale may not: Arabic,
+        // for one, formats them as Eastern Arabic numerals.
+        return date?.let { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(it) }
+    }
+
+    /** Settles [promise] with the outcome of any of the Kakao login calls. */
+    private fun settleWithToken(promise: Promise, token: OAuthToken?, error: Throwable?) {
+        if (error != null) {
+            promise.reject("RNKakaoLogins", error.message, error)
+            return
+        }
+
+        if (token == null) {
+            promise.reject("RNKakaoLogins", "Token is null")
+            return
+        }
+
+        val scopes = Arguments.createArray()
+        token.scopes?.forEach(scopes::pushString)
+
+        promise.resolve(
+            Arguments.createMap().apply {
+                putString("accessToken", token.accessToken)
+                putString("refreshToken", token.refreshToken)
+                putString("idToken", token.idToken)
+                putString("accessTokenExpiresAt", dateFormat(token.accessTokenExpiresAt))
+                putString("refreshTokenExpiresAt", dateFormat(token.refreshTokenExpiresAt))
+                putArray("scopes", scopes)
+            }
+        )
     }
 
     override fun getName(): String {
@@ -37,156 +66,43 @@ class RNKakaoLoginsModule(private val reactContext: ReactApplicationContext) : R
                 return
             }
 
-            activity.let {
-                // `nonce` has to be forwarded here. Dropping it produced an
-                // idToken with no `nonce` claim whenever KakaoTalk was installed,
-                // so server-side OIDC verification failed on exactly the devices
-                // where it normally succeeds — while iOS, which routes a
-                // nonce-bearing login to the Kakao Account flow, kept working.
-                UserApiClient.instance.loginWithKakaoTalk(it, nonce = nonce) { token, error: Throwable? ->
-                    if (error != null) {
-                        if (error is AuthError && error.statusCode == 302) {
-                            // Same reason as above: this fallback used to pass
-                            // `null`, so a caller that asked for a nonce got a
-                            // token without one whenever KakaoTalk bounced the
-                            // login back — the one case the caller cannot see.
-                            this.loginWithKakaoAccount(nonce, promise)
-                            return@loginWithKakaoTalk
-                        }
-                        promise.reject("RNKakaoLogins", error.message, error)
-                        return@loginWithKakaoTalk
-                    }
-
-                    if (token != null) {
-                        val (accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, idToken, scopes) = token
-                        val map = Arguments.createMap()
-                        map.putString("accessToken", accessToken)
-                        map.putString("refreshToken", refreshToken)
-                        map.putString("idToken", idToken)
-                        map.putString("accessTokenExpiresAt", dateFormat(accessTokenExpiresAt))
-                        map.putString("refreshTokenExpiresAt", dateFormat(refreshTokenExpiresAt))
-                        val scopeArray = Arguments.createArray()
-                        if (scopes != null) {
-                            for (scope in scopes) {
-                                scopeArray.pushString(scope)
-                            }
-                        }
-                        map.putArray("scopes", scopeArray)
-                        promise.resolve(map)
-                        return@loginWithKakaoTalk
-                    }
-
-                    promise.reject("RNKakaoLogins", "Token is null")
+            // `nonce` has to be forwarded here. Dropping it produced an
+            // idToken with no `nonce` claim whenever KakaoTalk was installed,
+            // so server-side OIDC verification failed on exactly the devices
+            // where it normally succeeds — while iOS, which routes a
+            // nonce-bearing login to the Kakao Account flow, kept working.
+            UserApiClient.instance.loginWithKakaoTalk(activity, nonce = nonce) { token, error ->
+                if (error is AuthError && error.statusCode == 302) {
+                    // Same reason as above: this fallback used to pass
+                    // `null`, so a caller that asked for a nonce got a
+                    // token without one whenever KakaoTalk bounced the
+                    // login back — the one case the caller cannot see.
+                    loginWithKakaoAccount(nonce, promise)
+                    return@loginWithKakaoTalk
                 }
+
+                settleWithToken(promise, token, error)
             }
         } else {
-            // If nonce is provided, use loginWithKakaoAccount (supports OpenID Connect)
-            if (!nonce.isNullOrEmpty()) {
-                this.loginWithKakaoAccount(nonce, promise)
-            } else {
-                UserApiClient.instance.loginWithKakaoAccount(reactContext) { token, error: Throwable? ->
-                    if (error != null) {
-                        promise.reject("RNKakaoLogins", error.message, error)
-                        return@loginWithKakaoAccount
-                    }
-
-                    if (token != null) {
-                        val (accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, idToken, scopes) = token
-                        val map = Arguments.createMap()
-                        map.putString("accessToken", accessToken)
-                        map.putString("refreshToken", refreshToken)
-                        map.putString("idToken", idToken)
-                        map.putString("accessTokenExpiresAt", dateFormat(accessTokenExpiresAt))
-                        map.putString("refreshTokenExpiresAt", dateFormat(refreshTokenExpiresAt))
-                        val scopeArray = Arguments.createArray()
-                        if (scopes != null) {
-                            for (scope in scopes) {
-                                scopeArray.pushString(scope)
-                            }
-                        }
-                        map.putArray("scopes", scopeArray)
-                        promise.resolve(map)
-                        return@loginWithKakaoAccount
-                    }
-
-                    promise.reject("RNKakaoLogins", "Token is null")
-                }
-            }
+            loginWithKakaoAccount(nonce, promise)
         }
     }
 
     @ReactMethod
     private fun loginWithKakaoAccount(nonce: String?, promise: Promise) {
-        // Use loginWithKakaoAccount for OpenID Connect support (nonce)
-        if (!nonce.isNullOrEmpty()) {
-            UserApiClient.instance.loginWithKakaoAccount(
-                reactContext,
-                null, // prompts: List<Prompt>?
-                null, // loginHint: String?
-                nonce, // nonce: String?
-                null, // channelPublicIds: List<String>?
-                null  // serviceTerms: List<String>?
-            ) { token, error: Throwable? ->
-                if (error != null) {
-                    promise.reject("RNKakaoLogins", error.message, error)
-                    return@loginWithKakaoAccount
-                }
+        UserApiClient.instance.loginWithKakaoAccount(
+            reactContext,
+            nonce = nonce?.takeIf { it.isNotEmpty() }
+        ) { token, error -> settleWithToken(promise, token, error) }
+    }
 
-                if (token == null) {
-                    promise.reject("RNKakaoLogins", "Token is null")
-                    return@loginWithKakaoAccount
-                }
-
-                val (accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, idToken, tokenScopes) = token
-                val map = Arguments.createMap()
-                map.putString("accessToken", accessToken)
-                map.putString("refreshToken", refreshToken)
-                map.putString("idToken", idToken)
-                map.putString("accessTokenExpiresAt", dateFormat(accessTokenExpiresAt))
-                map.putString("refreshTokenExpiresAt", dateFormat(refreshTokenExpiresAt))
-                val scopeArray = Arguments.createArray()
-                if (tokenScopes != null) {
-                    for (scope in tokenScopes) {
-                        scopeArray.pushString(scope)
-                    }
-                }
-                map.putArray("scopes", scopeArray)
-                promise.resolve(map)
-                return@loginWithKakaoAccount
-            }
-            return
-        }
-        
-        UserApiClient.instance.loginWithKakaoAccount(reactContext) { token, error: Throwable? ->
-            if (error != null) {
-                promise.reject("RNKakaoLogins", error.message, error)
-                return@loginWithKakaoAccount
-            }
-
-            if (token == null) {
-                promise.reject("RNKakaoLogins", "Token is null")
-                return@loginWithKakaoAccount
-            }
-
-            if (token != null) {
-                val (accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, idToken, scopes) = token
-                val map = Arguments.createMap()
-                map.putString("accessToken", accessToken)
-                map.putString("refreshToken", refreshToken)
-                map.putString("idToken", idToken)
-                map.putString("accessTokenExpiresAt", dateFormat(accessTokenExpiresAt))
-                map.putString("refreshTokenExpiresAt", dateFormat(refreshTokenExpiresAt))
-                val scopeArray = Arguments.createArray()
-                if (scopes != null) {
-                    for (scope in scopes) {
-                        scopeArray.pushString(scope)
-                    }
-                }
-                map.putArray("scopes", scopeArray)
-                promise.resolve(map)
-                return@loginWithKakaoAccount
-            }
-        }
+    @ReactMethod
+    private fun loginWithNewScopes(scopes: ReadableArray, nonce: String?, promise: Promise) {
+        UserApiClient.instance.loginWithNewScopes(
+            reactContext,
+            scopes = (0 until scopes.size()).mapNotNull(scopes::getString),
+            nonce = nonce?.takeIf { it.isNotEmpty() }
+        ) { token, error -> settleWithToken(promise, token, error) }
     }
 
     @ReactMethod
@@ -253,18 +169,20 @@ class RNKakaoLoginsModule(private val reactContext: ReactApplicationContext) : R
                 map.putString("id", user.id.toString())
                 val kakaoUser = user.kakaoAccount
                 if (kakaoUser != null) {
-                    map.putString("name", kakaoUser.name.toString())
-                    map.putString("email", kakaoUser!!.email.toString())
+                    // `?.toString()`, not `.toString()`: the latter turns a value
+                    // the user did not agree to share into the text "null".
+                    map.putString("name", kakaoUser.name)
+                    map.putString("email", kakaoUser.email)
                     map.putString("nickname", kakaoUser.profile?.nickname)
                     map.putString("profileImageUrl", kakaoUser.profile?.profileImageUrl)
                     map.putString("thumbnailImageUrl", kakaoUser.profile?.thumbnailImageUrl)
 
-                    map.putString("phoneNumber", kakaoUser.phoneNumber.toString())
-                    map.putString("ageRange", kakaoUser!!.ageRange.toString())
-                    map.putString("birthday", kakaoUser.birthday.toString())
-                    map.putString("birthdayType", kakaoUser.birthdayType.toString())
-                    map.putString("birthyear", kakaoUser.birthyear.toString())
-                    map.putString("gender", kakaoUser.gender.toString())
+                    map.putString("phoneNumber", kakaoUser.phoneNumber)
+                    map.putString("ageRange", kakaoUser.ageRange?.toString())
+                    map.putString("birthday", kakaoUser.birthday)
+                    map.putString("birthdayType", kakaoUser.birthdayType?.toString())
+                    map.putString("birthyear", kakaoUser.birthyear)
+                    map.putString("gender", kakaoUser.gender?.toString())
                     map.putBoolean("isEmailValid", convertValue(kakaoUser.isEmailValid))
                     map.putBoolean("isEmailVerified", convertValue(kakaoUser.isEmailVerified))
                     map.putBoolean("isKorean", convertValue(kakaoUser.isKorean))
@@ -295,7 +213,7 @@ class RNKakaoLoginsModule(private val reactContext: ReactApplicationContext) : R
 
             if (shippingAddresses != null) {
                 val map = Arguments.createMap()
-                map.putString("userId", shippingAddresses.userId.toString())
+                map.putString("userId", shippingAddresses.userId?.toString())
                 map.putBoolean("needsAgreement", convertValue(shippingAddresses.needsAgreement))
 
                 val array = Arguments.createArray()
@@ -303,23 +221,17 @@ class RNKakaoLoginsModule(private val reactContext: ReactApplicationContext) : R
                     ?.map { shippingAddress ->
                         Arguments.createMap().apply {
                             putString("id", shippingAddress.id.toString())
-                            putString("name", shippingAddress.name.toString())
+                            putString("name", shippingAddress.name)
                             putBoolean("isDefault", convertValue(shippingAddress.isDefault))
                             putString("updatedAt", dateFormat(shippingAddress.updatedAt))
-                            putString("type", shippingAddress.type.toString())
-                            putString("baseAddress", shippingAddress.baseAddress.toString())
-                            putString("detailAddress", shippingAddress.detailAddress.toString())
-                            putString("receiverName", shippingAddress.receiverName.toString())
-                            putString(
-                                "receiverPhoneNumber1",
-                                shippingAddress.receiverPhoneNumber1.toString()
-                            )
-                            putString(
-                                "receiverPhoneNumber2",
-                                shippingAddress.receiverPhoneNumber2.toString()
-                            )
-                            putString("zoneNumber", shippingAddress.zoneNumber.toString())
-                            putString("zipCode", shippingAddress.zipCode.toString())
+                            putString("type", shippingAddress.type?.toString())
+                            putString("baseAddress", shippingAddress.baseAddress)
+                            putString("detailAddress", shippingAddress.detailAddress)
+                            putString("receiverName", shippingAddress.receiverName)
+                            putString("receiverPhoneNumber1", shippingAddress.receiverPhoneNumber1)
+                            putString("receiverPhoneNumber2", shippingAddress.receiverPhoneNumber2)
+                            putString("zoneNumber", shippingAddress.zoneNumber)
+                            putString("zipCode", shippingAddress.zipCode)
                         }
                     }
                     ?.forEach(array::pushMap)

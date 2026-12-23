@@ -24,6 +24,13 @@ const NativeKakaoLogins: KakaoLoginModuleInterface = {
 
     return RNKakaoLogins.loginWithKakaoAccount(props.nonce || null);
   },
+  async loginWithNewScopes(scopes: string[], props?: KakaoLoginOptions) {
+    if (!scopes?.length) {
+      throw new Error('loginWithNewScopes requires at least one scope');
+    }
+
+    return RNKakaoLogins.loginWithNewScopes(scopes, props?.nonce || null);
+  },
   logout() {
     return RNKakaoLogins.logout();
   },
@@ -46,6 +53,7 @@ const NativeKakaoLogins: KakaoLoginModuleInterface = {
 
 export const login = NativeKakaoLogins.login;
 export const loginWithKakaoAccount = NativeKakaoLogins.loginWithKakaoAccount;
+export const loginWithNewScopes = NativeKakaoLogins.loginWithNewScopes;
 export const logout = NativeKakaoLogins.logout;
 export const unlink = NativeKakaoLogins.unlink;
 export const getProfile = NativeKakaoLogins.getProfile;

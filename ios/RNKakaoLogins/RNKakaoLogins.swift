@@ -117,6 +117,40 @@ class RNKakaoLogins: NSObject {
         return true
     }
 
+    /// `en_US_POSIX` pins the calendar and digits. With the device locale, a
+    /// phone set to the Buddhist or Japanese calendar writes that calendar's year.
+    private static let dateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return formatter
+    }()
+
+    /// Settles the promise with the outcome of any of the Kakao login calls.
+    private static func settle(_ oauthToken: OAuthToken?,
+                               _ error: Error?,
+                               _ resolve: RCTPromiseResolveBlock,
+                               _ reject: RCTPromiseRejectBlock) {
+        if let error = error {
+            reject("RNKakaoLogins", describe(error), error)
+            return
+        }
+
+        guard let oauthToken = oauthToken else {
+            reject("RNKakaoLogins", "Token is null", nil)
+            return
+        }
+
+        resolve([
+            "accessToken": oauthToken.accessToken,
+            "refreshToken": oauthToken.refreshToken,
+            "idToken": oauthToken.idToken ?? "",
+            "accessTokenExpiresAt": dateFormatter.string(from: oauthToken.expiredAt),
+            "refreshTokenExpiresAt": dateFormatter.string(from: oauthToken.refreshTokenExpiredAt),
+            "scopes": oauthToken.scopes ?? [],
+        ])
+    }
+
     @objc(isKakaoTalkLoginUrl:)
     public static func isKakaoTalkLoginUrl(url:URL) -> Bool {
 
@@ -140,56 +174,27 @@ class RNKakaoLogins: NSObject {
         guard RNKakaoLogins.ensureInitialized(reject) else { return }
 
         DispatchQueue.main.async {
-            let dateFormatter = DateFormatter()
-            dateFormatter.dateFormat = "yyyy-MM-dd HH:mm:ss";
-            
             // Prefer the KakaoTalk hand-off whenever the app is installed. This
             // used to be skipped entirely once a `nonce` was passed, on the
             // assumption that only the web flow could carry one — but
             // `loginWithKakaoTalk` takes a `nonce` too, so asking for OpenID
             // Connect silently cost every iOS user the app hand-off.
-            if (UserApi.isKakaoTalkLoginAvailable()) {
-                UserApi.shared.loginWithKakaoTalk(nonce: nonce) {(oauthToken, error) in
-                    if let error = error {
-                        // KakaoTalk is installed but cannot finish the login —
-                        // most often because no account is signed in there. The
-                        // SDK's own guidance is to retry on the web, except when
-                        // the user backed out, which must stay a rejection.
-                        if RNKakaoLogins.shouldFallBackToAccountLogin(error) {
-                            self.loginWithKakaoAccount(nonce, resolver: resolve, rejecter: reject)
-                            return
-                        }
+            guard UserApi.isKakaoTalkLoginAvailable() else {
+                self.loginWithKakaoAccount(nonce, resolver: resolve, rejecter: reject)
+                return
+            }
 
-                        reject("RNKakaoLogins", RNKakaoLogins.describe(error), error)
-                    }
-                    else {
-                        resolve([
-                            "accessToken": oauthToken?.accessToken ?? "",
-                            "refreshToken": oauthToken?.refreshToken ?? "" as Any,
-                            "idToken": oauthToken?.idToken ?? "",
-                            "accessTokenExpiresAt": dateFormatter.string(from: oauthToken!.expiredAt),
-                            "refreshTokenExpiresAt": dateFormatter.string(from: oauthToken!.refreshTokenExpiredAt),
-                            "scopes": oauthToken?.scopes ?? "",
-                        ])
-                    }
+            UserApi.shared.loginWithKakaoTalk(nonce: nonce) {(oauthToken, error) in
+                // KakaoTalk is installed but cannot finish the login — most
+                // often because no account is signed in there. The SDK's own
+                // guidance is to retry on the web, except when the user backed
+                // out, which must stay a rejection.
+                if let error = error, RNKakaoLogins.shouldFallBackToAccountLogin(error) {
+                    self.loginWithKakaoAccount(nonce, resolver: resolve, rejecter: reject)
+                    return
                 }
-            } else {
-                // Use loginWithKakaoAccount for OpenID Connect support (nonce)
-                UserApi.shared.loginWithKakaoAccount(prompts: nil, loginHint: nil, nonce: nonce) {(oauthToken, error) in
-                    if let error = error {
-                        reject("RNKakaoLogins", RNKakaoLogins.describe(error), error)
-                    }
-                    else {
-                        resolve([
-                            "accessToken": oauthToken?.accessToken ?? "",
-                            "refreshToken": oauthToken?.refreshToken ?? "" as Any,
-                            "idToken": oauthToken?.idToken ?? "",
-                            "accessTokenExpiresAt": dateFormatter.string(from: oauthToken!.expiredAt),
-                            "refreshTokenExpiresAt": dateFormatter.string(from: oauthToken!.refreshTokenExpiredAt),
-                            "scopes": oauthToken?.scopes ?? "",
-                        ]);
-                    }
-                }
+
+                RNKakaoLogins.settle(oauthToken, error, resolve, reject)
             }
         }
     }
@@ -201,24 +206,22 @@ class RNKakaoLogins: NSObject {
         guard RNKakaoLogins.ensureInitialized(reject) else { return }
 
         DispatchQueue.main.async {
-            let dateFormatter = DateFormatter()
-            dateFormatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-            
-            // Use loginWithKakaoAccount for OpenID Connect support (nonce)
             UserApi.shared.loginWithKakaoAccount(prompts: nil, loginHint: nil, nonce: nonce) {(oauthToken, error) in
-                if let error = error {
-                    reject("RNKakaoLogins", RNKakaoLogins.describe(error), error)
-                }
-                else {
-                    resolve([
-                        "accessToken": oauthToken?.accessToken ?? "",
-                        "refreshToken": oauthToken?.refreshToken ?? "" as Any,
-                        "idToken": oauthToken?.idToken ?? "",
-                        "accessTokenExpiresAt": dateFormatter.string(from: oauthToken!.expiredAt),
-                        "refreshTokenExpiresAt": dateFormatter.string(from: oauthToken!.refreshTokenExpiredAt),
-                        "scopes": oauthToken?.scopes ?? "",
-                    ]);
-                }
+                RNKakaoLogins.settle(oauthToken, error, resolve, reject)
+            }
+        }
+    }
+
+    @objc(loginWithNewScopes:nonce:resolver:rejecter:)
+    func loginWithNewScopes(_ scopes: [String],
+                            nonce: String?,
+                            resolver resolve: @escaping RCTPromiseResolveBlock,
+                            rejecter reject: @escaping RCTPromiseRejectBlock) -> Void {
+        guard RNKakaoLogins.ensureInitialized(reject) else { return }
+
+        DispatchQueue.main.async {
+            UserApi.shared.loginWithKakaoAccount(scopes: scopes, nonce: nonce) {(oauthToken, error) in
+                RNKakaoLogins.settle(oauthToken, error, resolve, reject)
             }
         }
     }
@@ -324,9 +327,6 @@ class RNKakaoLogins: NSObject {
         guard RNKakaoLogins.ensureInitialized(reject) else { return }
 
         DispatchQueue.main.async {
-            let dateFormatter = DateFormatter()
-            dateFormatter.dateFormat = "yyyy-MM-dd HH:mm:ss";
-
             UserApi.shared.shippingAddresses() {(shippingAddresses, error) in
                 if let error = error {
                     reject("RNKakaoLogins", RNKakaoLogins.describe(error), error)
@@ -339,7 +339,7 @@ class RNKakaoLogins: NSObject {
                             "id": shippingAddress.id as Any,
                             "name": shippingAddress.name as Any,
                             "isDefault": shippingAddress.isDefault as Any,
-                            "updatedAt": dateFormatter.string(from: shippingAddress.updatedAt!) as Any,
+                            "updatedAt": shippingAddress.updatedAt.map { RNKakaoLogins.dateFormatter.string(from: $0) } as Any,
                             "type": shippingAddress.type?.rawValue as Any,
                             "baseAddress": shippingAddress.baseAddress as Any,
                             "detailAddress": shippingAddress.detailAddress as Any,
@@ -366,9 +366,6 @@ class RNKakaoLogins: NSObject {
                     reject("RNKakaoLogins", RNKakaoLogins.describe(error), error)
                 }
                 else {
-                    let dateFormatter = DateFormatter()
-                    dateFormatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-
                     var result: [String: Any] = [:]
 
                     if let useId = userServiceTerms?.id {
@@ -385,7 +382,7 @@ class RNKakaoLogins: NSObject {
                             ]
 
                             if let agreedAt = $0.agreedAt {
-                                terms["agreedAt"] = dateFormatter.string(from: agreedAt)
+                                terms["agreedAt"] = RNKakaoLogins.dateFormatter.string(from: agreedAt)
                             }
 
                             return terms

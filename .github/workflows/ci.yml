@@ -21,7 +21,7 @@ jobs:
     - name: Install modules
       run: yarn install --frozen-lockfile
 
-    - name: Lint & typecheck
+    - name: Lint, typecheck & test
       run: yarn validate
 
     - name: Build typescript & flow

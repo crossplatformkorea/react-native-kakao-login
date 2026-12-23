@@ -17,6 +17,15 @@ export interface KakaoLoginModuleInterface {
   loginWithKakaoAccount(): Promise<KakaoOAuthToken>;
   loginWithKakaoAccount(props: KakaoLoginOptions): Promise<KakaoOAuthToken>;
 
+  /**
+   * Asks the signed-in user to agree to scopes they have not agreed to yet, and
+   * resolves with a new token. See the `*NeedsAgreement` fields of `KakaoProfile`.
+   */
+  loginWithNewScopes(
+    scopes: string[],
+    props?: KakaoLoginOptions,
+  ): Promise<KakaoOAuthToken>;
+
   shippingAddresses(): Promise<KakaoShippingAddresses>;
 
   serviceTerms(): Promise<KakaoUserServiceTerms>;
@@ -30,8 +39,10 @@ export type KakaoOAuthToken = {
   accessToken: string;
   refreshToken: string;
   idToken: string;
-  accessTokenExpiresAt: Date;
-  refreshTokenExpiresAt: Date;
+  /** `yyyy-MM-dd HH:mm:ss` in the device's time zone. */
+  accessTokenExpiresAt: string;
+  /** `yyyy-MM-dd HH:mm:ss` in the device's time zone. */
+  refreshTokenExpiresAt: string;
   scopes: string[];
 };
 
@@ -125,10 +136,10 @@ export declare type KakaoAppServiceTerms = {
 };
 
 export declare type KakaoServiceTerms = {
-  agreed: string;
+  agreed: boolean;
   agreedAt?: string;
-  required: string;
-  revocable: string;
+  required: boolean;
+  revocable: boolean;
   tag: string;
 };
 

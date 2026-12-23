@@ -8,7 +8,8 @@
     "build": "tsc && tsc -P ./plugins && flowgen src/index.d.ts -o src/index.js.flow",
     "lint": "eslint src plugins",
     "typecheck": "tsc --noEmit && tsc --noEmit -p ./plugins",
-    "validate": "yarn lint && yarn typecheck"
+    "validate": "yarn lint && yarn typecheck && yarn test",
+    "test": "jest"
   },
   "repository": {
     "type": "git",
@@ -34,14 +35,17 @@
   "devDependencies": {
     "@expo/config-plugins": "^57.0.6",
     "@react-native/eslint-config": "^0.86.2",
+    "@types/jest": "^30.0.0",
     "@types/react": "^19.2.18",
     "eslint": "^9.39.5",
     "eslint-plugin-jest": "^29.16.0",
     "expo-module-scripts": "^5.0.8",
     "flowgen": "^1.21.0",
+    "jest": "^30.4.2",
     "prettier": "^3.9.6",
     "react": "^19.2.8",
     "react-native": "^0.86.2",
+    "ts-jest": "^29.4.11",
     "typescript": "~5.9.3"
   }
 }

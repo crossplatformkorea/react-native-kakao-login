@@ -1,13 +1,20 @@
 /* eslint-disable no-console */
 import {
   type ConfigPlugin,
+  WarningAggregator,
   withAppDelegate,
+  withDangerousMod,
   withInfoPlist,
   withXcodeProject,
 } from '@expo/config-plugins';
-import {insertContentsInsideSwiftFunctionBlock} from '@expo/config-plugins/build/ios/codeMod';
 import type {KakaoLoginPluginProps} from '..';
-import {readFile, writeFile} from 'node:fs';
+import {existsSync, readFile, writeFile} from 'node:fs';
+import {join} from 'node:path';
+import {
+  addKakaoUrlHandlerToAppDelegate,
+  addKakaoUrlHandlerToSceneDelegate,
+  hasSwiftKakaoUrlHandler,
+} from './urlHandler';
 
 const KAKAO_SCHEMES = ['kakaokompassauth', 'storykompassauth', 'kakaolink'];
 
@@ -16,11 +23,6 @@ const KAKAO_HEADER_IMPORT_STRING = '#import <RNKakaoLogins.h>';
 const KAKAO_LINKING_STRING = `if([RNKakaoLogins isKakaoTalkLoginUrl:url]) {
   return [RNKakaoLogins handleOpenUrl: url];
 }`;
-
-const SWIFT_KAKAO_HEADER_IMPORT_STRING = 'import kakao_login';
-
-const SWIFT_KAKAO_LINKING_STRING =
-  'if kakao_login.RNKakaoLogins.isKakaoTalkLoginUrl(url) { return kakao_login.RNKakaoLogins.handleOpen(url) }';
 
 const KAKAO_SDK_VERSION_STRING = '$KakaoSDKVersion';
 
@@ -115,37 +117,70 @@ const modifyAppDelegate: ConfigPlugin = (config) => {
     return contents;
   };
 
-  const modifySwiftContents = (contents: string): string => {
-    if (!contents.includes(SWIFT_KAKAO_HEADER_IMPORT_STRING)) {
-      contents = contents.replace(
-        'import Expo',
-        `import Expo\n${SWIFT_KAKAO_HEADER_IMPORT_STRING}`,
-      );
-    }
-
-    if (!contents.includes(SWIFT_KAKAO_LINKING_STRING)) {
-      contents = insertContentsInsideSwiftFunctionBlock(
-        contents,
-        'application(_:open:options:)',
-        SWIFT_KAKAO_LINKING_STRING,
-        {position: 'head'},
-      );
-    }
-
-    return contents;
-  };
-
-  return withAppDelegate(config, (props) => {
+  return withAppDelegate(config, async (props) => {
     if (['objc', 'objcpp'].includes(props.modResults.language)) {
       props.modResults.contents = modifyContents(props.modResults.contents);
-    } else {
-      props.modResults.contents = modifySwiftContents(
-        props.modResults.contents,
+
+      return props;
+    }
+
+    props.modResults.contents = addKakaoUrlHandlerToAppDelegate(
+      props.modResults.contents,
+    );
+
+    const sceneDelegatePath = getSceneDelegatePath(props.modRequest);
+    const isHandledByScene =
+      existsSync(sceneDelegatePath) &&
+      hasSwiftKakaoUrlHandler(await readFileAsync(sceneDelegatePath));
+
+    // Without a handler the prebuild still succeeds, but `login()` never
+    // settles once KakaoTalk returns to the app. Say so here instead.
+    if (
+      !isHandledByScene &&
+      !hasSwiftKakaoUrlHandler(props.modResults.contents)
+    ) {
+      WarningAggregator.addWarningIOS(
+        '@react-native-seoul/kakao-login',
+        'Could not find where to handle the KakaoTalk callback URL, so login() will not complete after KakaoTalk returns to the app. Handle it in AppDelegate.swift or SceneDelegate.swift yourself.',
+        'https://github.com/crossplatformkorea/react-native-kakao-login#ios',
       );
     }
 
     return props;
   });
+};
+
+const getSceneDelegatePath = (modRequest: {
+  platformProjectRoot: string;
+  projectName?: string;
+}): string =>
+  join(
+    modRequest.platformProjectRoot,
+    modRequest.projectName ?? '',
+    'SceneDelegate.swift',
+  );
+
+const modifySceneDelegate: ConfigPlugin = (config) => {
+  return withDangerousMod(config, [
+    'ios',
+    async (props) => {
+      const sceneDelegatePath = getSceneDelegatePath(props.modRequest);
+
+      // Templates before Expo SDK 58 have no scene delegate.
+      if (!existsSync(sceneDelegatePath)) {
+        return props;
+      }
+
+      const contents = await readFileAsync(sceneDelegatePath);
+      const newContents = addKakaoUrlHandlerToSceneDelegate(contents);
+
+      if (newContents !== contents) {
+        await writeFileAsync(sceneDelegatePath, newContents);
+      }
+
+      return props;
+    },
+  ]);
 };
 
 const modifyPodfile: ConfigPlugin<KakaoLoginPluginProps> = (config, props) => {
@@ -176,6 +211,7 @@ export const withIosKakaoLogin: ConfigPlugin<KakaoLoginPluginProps> = (
 ) => {
   config = modifyInfoPlist(config, props);
   config = modifyAppDelegate(config);
+  config = modifySceneDelegate(config);
   config = modifyPodfile(config, props);
 
   return config;

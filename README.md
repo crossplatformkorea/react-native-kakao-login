@@ -105,7 +105,41 @@ iOS의 경우 `yarn add @react-native-seoul/kakao-login` 이후 `npx pod-install
 4. `3.0.0` 버전부터는 swift 버전의 kakao sdk를 활용하므로 [Swift Bridging Header](https://stackoverflow.com/questions/31716413/xcode-not-automatically-creating-bridging-header)를 추가해야할 수 있습니다.
    <img width="800" alt="1" src="https://user-images.githubusercontent.com/27461460/111863065-8be6e300-899c-11eb-8ad8-6811e0bd0fbd.png">
 
-5. `AppDelegate.m` 파일에 [해당 부분](https://github.com/react-native-seoul/react-native-kakao-login/issues/193#issuecomment-806475082)을 추가해주세요. 이는 카카오톡 앱이 깔려 있을시 올바로 데이터를 받아오기 위함입니다 [#193](https://github.com/react-native-seoul/react-native-kakao-login/issues/193).
+5. 카카오톡에서 로그인을 마치고 앱으로 돌아올 때 전달되는 URL을 처리합니다 ([#193](https://github.com/crossplatformkorea/react-native-kakao-login/issues/193)). 앱에 `SceneDelegate`가 있는지에 따라 URL을 받는 위치가 다릅니다. Expo config plugin을 사용하신다면 `prebuild`가 알맞은 위치에 자동으로 추가하므로 이 단계는 건너뛰세요.
+
+   **`AppDelegate.swift`만 있는 앱**
+
+   ```swift
+   import kakao_login
+
+   func application(
+     _ app: UIApplication,
+     open url: URL,
+     options: [UIApplication.OpenURLOptionsKey: Any] = [:]
+   ) -> Bool {
+     if RNKakaoLogins.isKakaoTalkLoginUrl(url) {
+       return RNKakaoLogins.handleOpen(url)
+     }
+     return RCTLinkingManager.application(app, open: url, options: options)
+   }
+   ```
+
+   **`SceneDelegate.swift`가 있는 앱 (Expo SDK 58 템플릿 포함)** — iOS가 `AppDelegate` 대신 `SceneDelegate`로 URL을 전달합니다.
+
+   ```swift
+   import kakao_login
+
+   // ExpoAppSceneDelegate를 상속한 경우입니다. 직접 만든 SceneDelegate라면 override와 super 호출을 빼주세요.
+   override func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+     if let context = URLContexts.first(where: { RNKakaoLogins.isKakaoTalkLoginUrl($0.url) }) {
+       _ = RNKakaoLogins.handleOpen(context.url)
+       return
+     }
+     super.scene(scene, openURLContexts: URLContexts)
+   }
+   ```
+
+   Objective-C `AppDelegate`를 사용하신다면 [이 코드](https://github.com/crossplatformkorea/react-native-kakao-login/issues/193#issuecomment-806475082)를 참고해주세요.
 
 6. Project => Targets 아래 앱 선택 => General 탭으로 이동해서 Bundle Identifier가 본인의 카카오 앱과 동일한지 확인해주세요.
 
@@ -186,6 +220,8 @@ iOS의 경우 `yarn add @react-native-seoul/kakao-login` 이후 `npx pod-install
 
 7. Gradle 및 카카오 SDK의 버전을 변경해야 하는 경우, [android/gradle.properties](./android/gradle.properties) 에 있는 항목들을 확인하고, Android gradle의 root project의 ext에 `RNKakaoLogins_` 를 제외한 버전을 명시해주세요.
 
+   > 카카오 Android SDK `2.24.0` 이하에는 [보안 공지](https://devtalk.kakao.com/t/kakao-sdk-for-android-kakao-sdk-for-flutter/151205)가 있습니다. 버전을 직접 지정하고 계시다면 `2.25.x`로 올려주세요. `2.26.0`부터는 이 라이브러리가 사용하는 배송지 조회 API(`shippingAddresses`)가 SDK에서 제거되어 빌드되지 않습니다.
+
 #### EXPO (Expo Go, Snack 사용 불가, Development Build(EAS, local build)만 가능)
 
 1. Android의 Kakao SDK Maven Repository를 선언하기 위해 필요한 의존성을 추가합니다.
@@ -205,8 +241,7 @@ npx expo install expo-build-properties
       [
         "@react-native-seoul/kakao-login",
         {
-          "kakaoAppKey": "{{kakao api key}}",
-          "overrideKakaoSDKVersion": "2.11.2" // Optional
+          "kakaoAppKey": "{{kakao api key}}"
         }
       ],
       [
@@ -223,18 +258,44 @@ npx expo install expo-build-properties
 }
 ```
 
+카카오 SDK 버전을 직접 지정해야 한다면 아래 옵션을 함께 넣어주세요. 두 플랫폼의 SDK 버전은 서로 다르게 배포되므로 따로 지정합니다.
+
+| Option                           | 설명                               |
+| -------------------------------- | ---------------------------------- |
+| `overrideKakaoSDKVersion`        | (Optional) iOS 카카오 SDK 버전     |
+| `overrideKakaoAndroidSDKVersion` | (Optional) Android 카카오 SDK 버전 |
+
 3. (Optional) Android에서 난독화(`minifyEnabled: true`)를 사용하실 경우에도 **별도 설정이 필요하지 않습니다.** autolinking 으로 연결된 이 라이브러리의 [consumer-rules.pro](./android/consumer-rules.pro) 가 카카오 SDK / Retrofit / OkHttp 관련 ProGuard 규칙을 자동으로 포함하므로, `prebuild` 이후 생성되는 `android/app/proguard-rules.pro` 에 별도로 규칙을 주입할 필요가 없습니다. 그 밖의 커스터마이징이 필요한 경우에만 [Expo BuildProperties](https://docs.expo.dev/versions/latest/sdk/build-properties/) 를 사용해주세요.
 
 ## Methods
 
-| Func                  | Param |            Return             | Description                                                                                                        |
-| :-------------------- | :---: | :---------------------------: | :----------------------------------------------------------------------------------------------------------------- |
-| login                 |       |   Promise{KakaoOAuthToken}    | 로그인 (카카오톡에 접근할 수 없다면 loginWithKakaoAccount 호출)                                                    |
-| loginWithKakaoAccount |       |   Promise{KakaoOAuthToken}    | 카카오계정으로 로그인 (기본 웹 브라우저(CustomTabs)에 있는 카카오계정 cookie 로 사용자를 인증하고 OAuthToken 발급) |
-| getProfile            |       |     Promise{KakaoProfile}     | 프로필 불러오기                                                                                                    |
-| logout                |       |        Promise{string}        | 로그아웃                                                                                                           |
-| unlink                |       |        Promise{string}        | 연결끊기                                                                                                           |
-| getAccessToken        |       | Promise{KakaoAccessTokenInfo} | 액세스 토큰 조회                                                                                                   |
+| Func                  |         Param         |             Return              | Description                                                                                                        |
+| :-------------------- | :-------------------: | :-----------------------------: | :----------------------------------------------------------------------------------------------------------------- |
+| login                 |      `{nonce?}?`      |    Promise{KakaoOAuthToken}     | 로그인 (카카오톡에 접근할 수 없다면 loginWithKakaoAccount 호출)                                                    |
+| loginWithKakaoAccount |      `{nonce?}?`      |    Promise{KakaoOAuthToken}     | 카카오계정으로 로그인 (기본 웹 브라우저(CustomTabs)에 있는 카카오계정 cookie 로 사용자를 인증하고 OAuthToken 발급) |
+| loginWithNewScopes    | `scopes`, `{nonce?}?` |    Promise{KakaoOAuthToken}     | 로그인한 사용자에게 추가 항목 동의 받기                                                                            |
+| getProfile            |                       |      Promise{KakaoProfile}      | 프로필 불러오기                                                                                                    |
+| shippingAddresses     |                       | Promise{KakaoShippingAddresses} | 배송지 정보 불러오기                                                                                               |
+| serviceTerms          |                       | Promise{KakaoUserServiceTerms}  | 서비스 약관 동의 내역 확인하기                                                                                     |
+| logout                |                       |         Promise{string}         | 로그아웃                                                                                                           |
+| unlink                |                       |         Promise{string}         | 연결끊기                                                                                                           |
+| getAccessToken        |                       |  Promise{KakaoAccessTokenInfo}  | 액세스 토큰 조회                                                                                                   |
+
+#### 추가 항목 동의 받기 - `loginWithNewScopes`
+
+이미 로그인한 사용자에게 아직 동의하지 않은 항목만 추가로 동의를 요청합니다. 동의항목 ID는 카카오 디벨로퍼스의 [동의항목](https://developers.kakao.com/docs/latest/ko/kakaologin/prerequisite#consent-item)에서 확인할 수 있습니다. 웹은 지원하지 않습니다.
+
+```ts
+import {getProfile, loginWithNewScopes} from '@react-native-seoul/kakao-login';
+
+const profile = await getProfile();
+
+if (profile.emailNeedsAgreement) {
+  const token = await loginWithNewScopes(['account_email']);
+}
+```
+
+> OpenID Connect를 사용하는 앱은 `scopes`에 `openid`도 함께 넣어야 ID 토큰이 다시 발급됩니다.
 
 #### 프로필 가져오기 - `getProfile` => `KakaoProfile`
 
@@ -243,8 +304,8 @@ npx expo install expo-build-properties
 | `accessToken`            |  ✓  |    ✓    |  `string`  |                                            토큰                                             |
 | `refreshToken?`          |  ✓  |    ✓    |  `string`  |                                        리프레쉬 토큰                                        |
 | `idToken?`               |  ✓  |    ✓    |  `string`  |                      OpenID Connect 확장 기능을 통해 발급되는 ID 토큰                       |
-| `accessTokenExpiresAt?`  |  ✓  |    ✓    |   `Date`   |                                       토큰 만료 시간                                        |
-| `refreshTokenExpiresAt?` |  ✓  |    ✓    |   `Date`   | 리프레쉬 토큰 만료 시간, 구버전 SDK로 이미 로그인이 되어있었다면 null이 반환될 수 있습니다. |
+| `accessTokenExpiresAt?`  |  ✓  |    ✓    |  `string`  |                                       토큰 만료 시간                                        |
+| `refreshTokenExpiresAt?` |  ✓  |    ✓    |  `string`  | 리프레쉬 토큰 만료 시간, 구버전 SDK로 이미 로그인이 되어있었다면 null이 반환될 수 있습니다. |
 | `scopes`                 |  ✓  |    ✓    | `string[]` |                                   사용자로 부터 받은 권한                                   |
 
 #### 배송지 가져오기 - `shippingAddresses` => `KakaoShippingAddresses`
