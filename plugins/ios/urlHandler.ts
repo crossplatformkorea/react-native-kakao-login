@@ -22,7 +22,7 @@ const SWIFT_APP_OPEN_URL_REGEX =
 
 // `func scene(_ scene: UIScene, openURLContexts URLContexts: Set<...>) {`
 const SWIFT_SCENE_OPEN_URL_REGEX =
-  /func\s+scene\s*\(\s*_\s+(\w+)\s*:\s*UIScene\s*,\s*openURLContexts\s+(\w+)\s*:[^()]*\)[^{]*\{/;
+  /func\s+scene\s*\(\s*_\s+(\w+)\s*:\s*UIScene\s*,\s*openURLContexts(?:\s+(\w+))?\s*:[^()]*\)[^{]*\{/;
 
 const SWIFT_EXPO_SCENE_DELEGATE_REGEX =
   /class\s+\w+\s*:\s*[^{]*\bExpoAppSceneDelegate\b[^{]*\{/;
@@ -35,10 +35,13 @@ const addSwiftKakaoImport = (contents: string): string => {
     return contents;
   }
 
-  return contents.replace(
-    SWIFT_EXPO_IMPORT_REGEX,
-    (expoImport) => `${expoImport}\n${SWIFT_KAKAO_HEADER_IMPORT_STRING}`,
-  );
+  // A delegate the app wrote itself may not import Expo on a line of its own.
+  return SWIFT_EXPO_IMPORT_REGEX.test(contents)
+    ? contents.replace(
+        SWIFT_EXPO_IMPORT_REGEX,
+        (expoImport) => `${expoImport}\n${SWIFT_KAKAO_HEADER_IMPORT_STRING}`,
+      )
+    : `${SWIFT_KAKAO_HEADER_IMPORT_STRING}\n${contents}`;
 };
 
 const insertAfter = (
@@ -107,12 +110,10 @@ export const addKakaoUrlHandlerToSceneDelegate = (contents: string): string => {
   const existing = SWIFT_SCENE_OPEN_URL_REGEX.exec(contents);
 
   if (existing) {
+    const [, scene, urlContexts = 'openURLContexts'] = existing;
+
     return addSwiftKakaoImport(
-      insertAfter(
-        contents,
-        existing,
-        createSceneHandler(existing[1], existing[2]),
-      ),
+      insertAfter(contents, existing, createSceneHandler(scene, urlContexts)),
     );
   }
 

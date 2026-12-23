@@ -51,19 +51,20 @@ export type KakaoAccessTokenInfo = {
   expiresIn: string;
 };
 
+/** Values the user did not agree to share are `null`. */
 export type KakaoProfile = {
   id: number;
-  email: string;
-  name: string;
-  nickname: string;
-  profileImageUrl: string;
-  thumbnailImageUrl: string;
-  phoneNumber: string;
-  ageRange: string;
-  birthday: string;
-  birthdayType: string;
-  birthyear: string;
-  gender: string;
+  email: string | null;
+  name: string | null;
+  nickname: string | null;
+  profileImageUrl: string | null;
+  thumbnailImageUrl: string | null;
+  phoneNumber: string | null;
+  ageRange: string | null;
+  birthday: string | null;
+  birthdayType: string | null;
+  birthyear: string | null;
+  gender: string | null;
   isEmailValid: boolean;
   isEmailVerified: boolean;
   isKorean: boolean;
@@ -104,24 +105,25 @@ export type KakaoProfileWebType = {
 };
 
 export type KakaoShippingAddresses = {
-  userId: string;
+  userId: string | null;
   needsAgreement: boolean;
   shippingAddresses: KakaoShippingAddress[];
 };
 
+/** Values Kakao does not have are `null`. */
 export type KakaoShippingAddress = {
   id: string;
-  name: string;
+  name: string | null;
   isDefault: boolean;
-  updatedAt: string;
-  type: string;
-  baseAddress: string;
-  detailAddress: string;
-  receiverName: string;
-  receiverPhoneNumber1: string;
-  receiverPhoneNumber2: string;
-  zoneNumber: string;
-  zipCode: string;
+  updatedAt: string | null;
+  type: string | null;
+  baseAddress: string | null;
+  detailAddress: string | null;
+  receiverName: string | null;
+  receiverPhoneNumber1: string | null;
+  receiverPhoneNumber2: string | null;
+  zoneNumber: string | null;
+  zipCode: string | null;
 };
 
 export declare type KakaoAllowedServiceTerms = {

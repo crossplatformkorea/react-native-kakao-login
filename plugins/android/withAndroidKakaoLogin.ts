@@ -84,7 +84,13 @@ const modifyAndroidStrings: ConfigPlugin<KakaoLoginPluginProps> = (
   });
 };
 
-const KAKAO_SDK_VERSION_REGEX = /^ext\.kakaoSdkVersion = .*\n?/gm;
+const GENERATED_MARK = '// set by @react-native-seoul/kakao-login';
+
+// Only the line this plugin wrote. An app may set the version by hand.
+const GENERATED_SDK_VERSION_REGEX = new RegExp(
+  `^ext\\.kakaoSdkVersion = .* ${GENERATED_MARK}\\n?`,
+  'gm',
+);
 
 /**
  * Sets the `rootProject.ext.kakaoSdkVersion` that `android/build.gradle` of this
@@ -95,13 +101,13 @@ export const setKakaoAndroidSdkVersion = (
   contents: string,
   version?: string,
 ): string => {
-  const withoutVersion = contents.replace(KAKAO_SDK_VERSION_REGEX, '');
+  const withoutVersion = contents.replace(GENERATED_SDK_VERSION_REGEX, '');
 
   if (!version) {
     return withoutVersion;
   }
 
-  return `${withoutVersion.trimEnd()}\n\next.kakaoSdkVersion = "${version}"\n`;
+  return `${withoutVersion.trimEnd()}\n\next.kakaoSdkVersion = "${version}" ${GENERATED_MARK}\n`;
 };
 
 const modifyProjectBuildGradle: ConfigPlugin<KakaoLoginPluginProps> = (

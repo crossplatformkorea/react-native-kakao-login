@@ -133,6 +133,8 @@ iOS의 경우 `yarn add @react-native-seoul/kakao-login` 이후 `npx pod-install
    override func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
      if let context = URLContexts.first(where: { RNKakaoLogins.isKakaoTalkLoginUrl($0.url) }) {
        _ = RNKakaoLogins.handleOpen(context.url)
+       let others = URLContexts.filter { $0 != context }
+       if !others.isEmpty { super.scene(scene, openURLContexts: others) }
        return
      }
      super.scene(scene, openURLContexts: URLContexts)

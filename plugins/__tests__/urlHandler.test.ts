@@ -113,6 +113,40 @@ class SceneDelegate: ExpoAppSceneDelegate {
     expect(addKakaoUrlHandlerToSceneDelegate(once)).toBe(once);
   });
 
+  it.each([
+    ['an import with a comment', 'internal import Expo // app entry'],
+    ['a delegate that only imports UIKit', 'import UIKit'],
+  ])('imports the SDK in %s', (_, importLine) => {
+    const result = addKakaoUrlHandlerToSceneDelegate(
+      `${importLine}
+
+class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+  func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+  }
+}
+`,
+    );
+
+    expect(result.startsWith(`import kakao_login\n${importLine}\n`)).toBe(true);
+    expect(hasSwiftKakaoUrlHandler(result)).toBe(true);
+  });
+
+  it('extends a function whose parameter has no name of its own', () => {
+    const result = addKakaoUrlHandlerToSceneDelegate(
+      `internal import Expo
+
+class SceneDelegate: ExpoAppSceneDelegate {
+  override func scene(_ scene: UIScene, openURLContexts: Set<UIOpenURLContext>) {
+    super.scene(scene, openURLContexts: openURLContexts)
+  }
+}
+`,
+    );
+
+    expect(count(result, 'func scene(')).toBe(1);
+    expect(result).toContain('= openURLContexts.first(where:');
+  });
+
   it('does not touch a delegate it cannot extend, so the plugin can warn', () => {
     const contents =
       'class SceneDelegate: UIResponder, UIWindowSceneDelegate {\n}\n';
