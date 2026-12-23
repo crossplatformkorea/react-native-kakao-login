@@ -45,7 +45,70 @@ describe('native', () => {
 });
 
 describe('web', () => {
+  const answer = (response: Partial<Response>) => {
+    globalThis.fetch = jest.fn().mockResolvedValue(response);
+  };
+
   it('exports the same functions as native', () => {
     expect(Object.keys(web).sort()).toEqual(Object.keys(native).sort());
+  });
+
+  it('resolves with the body of a successful answer', async () => {
+    answer({ok: true, json: async () => ({id: 1})});
+
+    await expect(web.logout('token')).resolves.toEqual({id: 1});
+  });
+
+  it.each([
+    'logout',
+    'unlink',
+    'getProfile',
+    'shippingAddresses',
+    'serviceTerms',
+  ] as const)('%s rejects with the message of Kakao', async (name) => {
+    const body = {msg: 'this access token does not exist', code: -401};
+    answer({ok: false, status: 401, json: async () => body});
+
+    await expect(web[name]('expired')).rejects.toMatchObject({
+      message: 'this access token does not exist',
+      status: 401,
+      body,
+    });
+  });
+
+  it('login rejects with the message of Kakao', async () => {
+    const body = {
+      error: 'invalid_grant',
+      error_description: 'authorization code not found',
+      error_code: 'KOE320',
+    };
+    answer({ok: false, status: 400, json: async () => body});
+
+    await expect(
+      web.login({restApiKeyWeb: 'k', redirectUrlWeb: 'u', codeWeb: 'c'}),
+    ).rejects.toMatchObject({
+      message: 'authorization code not found',
+      status: 400,
+      body,
+    });
+  });
+
+  it('rejects with the HTTP status when the body is not JSON', async () => {
+    answer({
+      ok: false,
+      status: 502,
+      json: async () => {
+        throw new SyntaxError('Unexpected token <');
+      },
+    });
+
+    await expect(web.getProfile('token')).rejects.toMatchObject({
+      message: 'Kakao API request failed (502)',
+      status: 502,
+    });
+  });
+
+  it('login rejects instead of throwing without its parameters', async () => {
+    await expect(web.login({})).rejects.toThrow('parameters are not provided');
   });
 });

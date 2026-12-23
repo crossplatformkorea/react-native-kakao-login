@@ -10,6 +10,7 @@ import {
 import type {KakaoLoginPluginProps} from '..';
 import {existsSync, readFile, writeFile} from 'node:fs';
 import {join} from 'node:path';
+import {setKakaoAppKey} from './appKey';
 import {
   addKakaoUrlHandlerToAppDelegate,
   addKakaoUrlHandlerToSceneDelegate,
@@ -63,24 +64,19 @@ const modifyInfoPlist: ConfigPlugin<KakaoLoginPluginProps> = (
   props,
 ) => {
   return withInfoPlist(config, async (config) => {
-    if (!config.modResults.KAKAO_APP_KEY) {
-      config.modResults.KAKAO_APP_KEY = props.kakaoAppKey;
-    }
-
-    const NEW_URL_TYPES = `kakao${props.kakaoAppKey}`;
-
-    if (!Array.isArray(config.modResults.CFBundleURLTypes)) {
-      config.modResults.CFBundleURLTypes = [];
-    }
-
-    const urlType = config.modResults.CFBundleURLTypes.find((item) =>
-      item.CFBundleURLSchemes.includes(NEW_URL_TYPES),
+    const isKeyApplied = setKakaoAppKey(
+      config.modResults,
+      props.kakaoAppKey,
+      // What the app wrote in its own config. By now `config.ios.infoPlist`
+      // also holds the values of the last prebuild.
+      config.modRawConfig.ios?.infoPlist,
     );
 
-    if (!urlType) {
-      config.modResults.CFBundleURLTypes.push({
-        CFBundleURLSchemes: [NEW_URL_TYPES],
-      });
+    if (!isKeyApplied) {
+      WarningAggregator.addWarningIOS(
+        '@react-native-seoul/kakao-login',
+        'Info.plist has a KAKAO_APP_KEY that this plugin did not write, so it was kept and `kakaoAppKey` was not used for it. Remove it from `ios.infoPlist` or Info.plist to use `kakaoAppKey`.',
+      );
     }
 
     if (!Array.isArray(config.modResults.LSApplicationQueriesSchemes)) {

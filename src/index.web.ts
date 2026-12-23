@@ -4,8 +4,30 @@ import {
   KakaoLoginOptions,
 } from './types';
 
+/**
+ * Resolves with the body of a successful answer and rejects with an error that
+ * has Kakao's message. `status` is the HTTP status and `body` what Kakao sent.
+ */
+const parseResponse = async (response: Response): Promise<any> => {
+  if (response.ok) {
+    return response.json();
+  }
+
+  // A proxy or an outage may answer with something that is not JSON.
+  const body = await response.json().catch(() => null);
+
+  // kapi.kakao.com sends `msg`, kauth.kakao.com `error_description`.
+  const message =
+    body?.msg ||
+    body?.error_description ||
+    body?.error ||
+    `Kakao API request failed (${response.status})`;
+
+  throw Object.assign(new Error(message), {status: response.status, body});
+};
+
 const WebKakaoLogins: KakaoLoginModuleInterface = {
-  login(props?: KaKaoLoginWebType | KakaoLoginOptions) {
+  async login(props?: KaKaoLoginWebType | KakaoLoginOptions) {
     if (!props) {
       throw new Error('Web parameters are not provided');
     }
@@ -35,19 +57,19 @@ const WebKakaoLogins: KakaoLoginModuleInterface = {
       headers: {
         'Content-type': 'application/x-www-form-urlencoded;charset=utf-8',
       },
-    }).then((res) => res.json());
+    }).then(parseResponse);
   },
   logout(tokenWeb?: string) {
     return fetch('https://kapi.kakao.com/v1/user/logout', {
       method: 'post',
       headers: {Authorization: `Bearer ${tokenWeb}`},
-    }).then((res) => res.json());
+    }).then(parseResponse);
   },
   unlink(tokenWeb?: string) {
     return fetch('https://kapi.kakao.com/v1/user/unlink', {
       method: 'post',
       headers: {Authorization: `Bearer ${tokenWeb}`},
-    }).then((res) => res.json());
+    }).then(parseResponse);
   },
   getProfile(tokenWeb?: string) {
     return fetch('https://kapi.kakao.com/v2/user/me', {
@@ -56,7 +78,7 @@ const WebKakaoLogins: KakaoLoginModuleInterface = {
         Authorization: `Bearer ${tokenWeb}`,
         'Content-type': 'application/x-www-form-urlencoded;charset=utf-8',
       },
-    }).then((res) => res.json());
+    }).then(parseResponse);
   },
   shippingAddresses(tokenWeb?: string) {
     return fetch('https://kapi.kakao.com/v2/user/shipping_address', {
@@ -65,7 +87,7 @@ const WebKakaoLogins: KakaoLoginModuleInterface = {
         Authorization: `Bearer ${tokenWeb}`,
         'Content-type': 'application/x-www-form-urlencoded;charset=utf-8',
       },
-    }).then((res) => res.json());
+    }).then(parseResponse);
   },
   serviceTerms(tokenWeb?: string) {
     return fetch('https://kapi.kakao.com/v2/user/service_terms', {
@@ -74,7 +96,7 @@ const WebKakaoLogins: KakaoLoginModuleInterface = {
         Authorization: `Bearer ${tokenWeb}`,
         'Content-type': 'application/x-www-form-urlencoded;charset=utf-8',
       },
-    }).then((res) => res.json());
+    }).then(parseResponse);
   },
   async getAccessToken() {
     throw new Error('Web does not support `getAccessToken`');

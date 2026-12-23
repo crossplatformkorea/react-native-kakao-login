@@ -1,6 +1,5 @@
-import React, {useEffect, useState} from 'react';
-import {useLocation} from 'react-router-dom';
-import {View} from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View } from 'react-native';
 import {
   login,
   getProfile as getKakaoProfile,
@@ -14,14 +13,13 @@ const redirectUrl = 'http://localhost:3000';
 const kakaoUrl = `https://kauth.kakao.com/oauth/authorize?client_id=${RestApiKey}&redirect_uri=${redirectUrl}&response_type=code`;
 
 function Login() {
-  const location = useLocation();
   const [token, setToken] = useState<string>('');
   const [type, setType] = useState<'login' | 'profile' | 'logout' | 'unlink'>();
   const [state, setState] = useState<any>();
 
   const signInWithKakao = async (codeWeb: string): Promise<void> => {
     try {
-      const {access_token} = await login({
+      const { access_token } = await login({
         restApiKeyWeb: RestApiKey,
         redirectUrlWeb: redirectUrl,
         codeWeb,
@@ -79,8 +77,10 @@ function Login() {
   };
 
   useEffect(() => {
-    if (location.search) {
-      signInWithKakao(location.search.split('code=')[1]);
+    const code = new URLSearchParams(window.location.search).get('code');
+
+    if (code) {
+      signInWithKakao(code);
     }
   }, []);
 
@@ -92,7 +92,8 @@ function Login() {
         justifyContent: 'center',
         alignItems: 'center',
         alignSelf: 'center',
-      }}>
+      }}
+    >
       <ResultViewWeb type={type} state={state} />
       <a
         href={kakaoUrl}
@@ -104,7 +105,8 @@ function Login() {
           fontSize: 20,
           textDecoration: 'none',
           textAlign: 'center',
-        }}>
+        }}
+      >
         카카오 로그인
       </a>
       <button
@@ -118,7 +120,8 @@ function Login() {
           fontSize: 20,
           border: 'none',
           cursor: 'pointer',
-        }}>
+        }}
+      >
         프로필 조회
       </button>
       <button
@@ -132,7 +135,8 @@ function Login() {
           fontSize: 20,
           border: 'none',
           cursor: 'pointer',
-        }}>
+        }}
+      >
         링크 해제
       </button>
       <button
@@ -146,7 +150,8 @@ function Login() {
           fontSize: 20,
           border: 'none',
           cursor: 'pointer',
-        }}>
+        }}
+      >
         로그아웃
       </button>
     </View>
