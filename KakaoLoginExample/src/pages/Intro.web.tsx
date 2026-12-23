@@ -59,11 +59,15 @@ function Login() {
       setToken('');
     });
 
-  // Kakao comes back with a code, which works once
   useEffect(() => {
-    const codeWeb = new URLSearchParams(window.location.search).get('code');
+    const params = new URLSearchParams(window.location.search);
+    const codeWeb = params.get('code');
+
+    // A code works once, so a reload must not send it again
+    window.history.replaceState(null, '', window.location.pathname);
 
     if (!codeWeb) {
+      setError(params.get('error_description') ?? params.get('error') ?? '');
       return;
     }
 
