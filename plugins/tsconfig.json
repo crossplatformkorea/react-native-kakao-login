@@ -1,5 +1,15 @@
 {
+  "compilerOptions": {
+    "lib": ["es2023"],
+    "module": "node16",
+    "moduleResolution": "node16",
+    "target": "es2022",
+    "types": ["node"],
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "declaration": true
+  },
   "include": ["**/*.ts"],
-  "exclude": ["**/__tests__"],
-  "extends": "expo-module-scripts/tsconfig.plugin"
+  "exclude": ["**/__tests__"]
 }

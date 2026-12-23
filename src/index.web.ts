@@ -14,7 +14,7 @@ const parseResponse = async (response: Response): Promise<any> => {
   }
 
   // A proxy or an outage may answer with something that is not JSON.
-  const body = await response.json().catch(() => null);
+  const body: any = await response.json().catch(() => null);
 
   // kapi.kakao.com sends `msg`, kauth.kakao.com `error_description`.
   const message =
