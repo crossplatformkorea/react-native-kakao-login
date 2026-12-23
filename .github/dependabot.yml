@@ -1,57 +1,28 @@
-# Majors stay out of the groups, so each one is reviewed on its own.
+# Security fixes only. Other versions move together, by hand, with a build on
+# both platforms.
 version: 2
 
 updates:
   - package-ecosystem: npm
-    directory: /
+    directories: [/, /KakaoLoginExample]
     schedule:
       interval: monthly
-      timezone: Asia/Seoul
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 0
     commit-message:
       prefix: chore(deps)
     groups:
-      minor-and-patch:
-        applies-to: version-updates
-        patterns: ['*']
-        update-types: [minor, patch]
       security:
         applies-to: security-updates
         patterns: ['*']
 
-  - package-ecosystem: npm
+  - package-ecosystem: bundler
     directory: /KakaoLoginExample
     schedule:
       interval: monthly
-      timezone: Asia/Seoul
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 0
     commit-message:
       prefix: chore(deps)
     groups:
-      minor-and-patch:
-        applies-to: version-updates
-        patterns: ['*']
-        update-types: [minor, patch]
       security:
         applies-to: security-updates
-        patterns: ['*']
-    ignore:
-      # React Native and what its template pins move together, by hand, with a
-      # build on both platforms.
-      - dependency-name: 'react'
-      - dependency-name: 'react-dom'
-      - dependency-name: 'react-native'
-      - dependency-name: '@react-native/*'
-      - dependency-name: '@react-native-community/*'
-
-  - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: monthly
-      timezone: Asia/Seoul
-    open-pull-requests-limit: 2
-    commit-message:
-      prefix: chore(ci)
-    groups:
-      actions:
         patterns: ['*']

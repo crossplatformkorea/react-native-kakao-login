@@ -454,7 +454,8 @@ Node.js 22.13 이상의 22 버전, 24.3 이상의 24 버전 또는 26 이상이 
 2. iOS는 CocoaPods도 설치합니다
 
    ```bash
-   cd ios && pod install && cd ..
+   bundle install
+   cd ios && bundle exec pod install && cd ..
    ```
 
 3. 프로젝트를 실행합니다
