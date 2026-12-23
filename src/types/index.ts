@@ -3,9 +3,17 @@ export interface KakaoLoginModuleInterface {
   login(props: KakaoLoginOptions): Promise<KakaoOAuthToken>;
   login(props: KaKaoLoginWebType): Promise<KakaoOAuthWebToken>;
 
+  /**
+   * On the web this resolves with Kakao's own answer, `{id: number}`, and not
+   * with a string.
+   */
   logout(): Promise<string>;
   logout(tokenWeb: string): Promise<string>;
 
+  /**
+   * On the web this resolves with Kakao's own answer, `{id: number}`, and not
+   * with a string.
+   */
   unlink(): Promise<string>;
   unlink(tokenWeb: string): Promise<string>;
 
@@ -26,8 +34,18 @@ export interface KakaoLoginModuleInterface {
     props?: KakaoLoginOptions,
   ): Promise<KakaoOAuthToken>;
 
+  /** On the web. Resolves with one address, as Kakao's v2 API does. */
+  shippingAddresses(tokenWeb: string): Promise<KakaoShippingAddressWebType>;
+  /**
+   * @deprecated On iOS and Android this uses Kakao's v1 shipping address API,
+   * which stops working after 2027-04-06. The v2 API returns a single address
+   * and needs a Kakao SDK that this library does not support yet.
+   * https://devtalk.kakao.com/t/api-v2-v1-shipping-address-api-v2-release-and-v1-end-of-support/151885
+   */
   shippingAddresses(): Promise<KakaoShippingAddresses>;
 
+  /** On the web. */
+  serviceTerms(tokenWeb: string): Promise<KakaoUserServiceTermsWebType>;
   serviceTerms(): Promise<KakaoUserServiceTerms>;
 }
 
@@ -105,6 +123,38 @@ export type KakaoProfileWebType = {
     profile_image: string;
     thumbnail_image: string;
   };
+};
+
+/** Kakao's answer as it is. `updated_at` is a Unix timestamp in seconds. */
+export type KakaoShippingAddressWebType = {
+  user_id: number;
+  shipping_address_needs_agreement?: boolean;
+  shipping_address?: {
+    id: number;
+    is_default: boolean;
+    name?: string;
+    updated_at?: number;
+    type?: string;
+    base_address?: string;
+    detail_address?: string;
+    receiver_name?: string;
+    receiver_phone_number1?: string;
+    receiver_phone_number2?: string;
+    zone_number?: string;
+    zip_code?: string;
+  };
+};
+
+/** Kakao's answer as it is. */
+export type KakaoUserServiceTermsWebType = {
+  id: number;
+  service_terms?: {
+    tag: string;
+    required: boolean;
+    agreed: boolean;
+    revocable: boolean;
+    agreed_at?: string;
+  }[];
 };
 
 export type KakaoShippingAddresses = {

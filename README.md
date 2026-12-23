@@ -148,7 +148,7 @@ iOS의 경우 `yarn add @react-native-seoul/kakao-login` 이후 `npx pod-install
 7. 여러 라이브러리에서 동일한 버전의 SDK를 써야 하는 경우 `Podfile`에 아래와 같이 추가하여 SDK 버전을 강제로 지정할 수 있습니다.
 
    ```ruby
-   # 없는 경우에는 package.json의 sdkVersions.ios.kakao를 따릅니다.
+   # 없는 경우에는 kakao-login.podspec의 kakao_sdk_version을 따릅니다.
    $KakaoSDKVersion=YOUR_KAKAO_SDK_VERSION
    ```
 
@@ -260,6 +260,8 @@ npx expo install expo-build-properties
 }
 ```
 
+`kakaoAppKey`를 바꾸고 `prebuild`를 다시 실행하면 이전에 플러그인이 추가한 키와 URL Scheme을 교체합니다. `ios.infoPlist`나 `Info.plist`에 직접 적으신 `KAKAO_APP_KEY`는 그대로 두고 경고를 출력합니다.
+
 카카오 SDK 버전을 직접 지정해야 한다면 아래 옵션을 함께 넣어주세요. 두 플랫폼의 SDK 버전은 서로 다르게 배포되므로 따로 지정합니다.
 
 | Option                           | 설명                               |
@@ -277,7 +279,7 @@ npx expo install expo-build-properties
 | loginWithKakaoAccount |      `{nonce?}?`      |    Promise{KakaoOAuthToken}     | 카카오계정으로 로그인 (기본 웹 브라우저(CustomTabs)에 있는 카카오계정 cookie 로 사용자를 인증하고 OAuthToken 발급) |
 | loginWithNewScopes    | `scopes`, `{nonce?}?` |    Promise{KakaoOAuthToken}     | 로그인한 사용자에게 추가 항목 동의 받기                                                                            |
 | getProfile            |                       |      Promise{KakaoProfile}      | 프로필 불러오기                                                                                                    |
-| shippingAddresses     |                       | Promise{KakaoShippingAddresses} | 배송지 정보 불러오기                                                                                               |
+| shippingAddresses     |                       | Promise{KakaoShippingAddresses} | 배송지 정보 불러오기 (지원 종료 예정, 아래 참고)                                                                   |
 | serviceTerms          |                       | Promise{KakaoUserServiceTerms}  | 서비스 약관 동의 내역 확인하기                                                                                     |
 | logout                |                       |         Promise{string}         | 로그아웃                                                                                                           |
 | unlink                |                       |         Promise{string}         | 연결끊기                                                                                                           |
@@ -299,41 +301,58 @@ if (profile.emailNeedsAgreement) {
 
 > OpenID Connect를 사용하는 앱은 `scopes`에 `openid`도 함께 넣어야 ID 토큰이 다시 발급됩니다.
 
+#### 로그인 결과 - `login`, `loginWithKakaoAccount`, `loginWithNewScopes` => `KakaoOAuthToken`
+
+|                         | iOS | Android |       type       |                                        Description                                         |
+| ----------------------- | :-: | :-----: | :--------------: | :----------------------------------------------------------------------------------------: |
+| `accessToken`           |  ✓  |    ✓    |     `string`     |                                        액세스 토큰                                         |
+| `refreshToken`          |  ✓  |    ✓    |     `string`     |                                       리프레시 토큰                                        |
+| `idToken`               |  ✓  |    ✓    | `string \| null` | OpenID Connect 확장 기능을 통해 발급되는 ID 토큰. 없으면 iOS는 빈 문자열, Android는 `null` |
+| `accessTokenExpiresAt`  |  ✓  |    ✓    |     `string`     |                 액세스 토큰 만료 시각 (`yyyy-MM-dd HH:mm:ss`, 기기 시간대)                 |
+| `refreshTokenExpiresAt` |  ✓  |    ✓    |     `string`     |                리프레시 토큰 만료 시각 (`yyyy-MM-dd HH:mm:ss`, 기기 시간대)                |
+| `scopes`                |  ✓  |    ✓    |    `string[]`    |                                   사용자로부터 받은 권한                                   |
+
+> iOS에서 카카오톡 로그인을 마치지 않고 돌아온 사용자가 다시 `login`을 호출하면, 먼저 호출한 `login`은 `ClientFailed(Cancelled)`로 reject됩니다.
+
 #### 프로필 가져오기 - `getProfile` => `KakaoProfile`
 
-|                          | iOS | Android |    type    |                                         Description                                         |
-| ------------------------ | :-: | :-----: | :--------: | :-----------------------------------------------------------------------------------------: |
-| `accessToken`            |  ✓  |    ✓    |  `string`  |                                            토큰                                             |
-| `refreshToken?`          |  ✓  |    ✓    |  `string`  |                                        리프레쉬 토큰                                        |
-| `idToken?`               |  ✓  |    ✓    |  `string`  |                      OpenID Connect 확장 기능을 통해 발급되는 ID 토큰                       |
-| `accessTokenExpiresAt?`  |  ✓  |    ✓    |  `string`  |                                       토큰 만료 시간                                        |
-| `refreshTokenExpiresAt?` |  ✓  |    ✓    |  `string`  | 리프레쉬 토큰 만료 시간, 구버전 SDK로 이미 로그인이 되어있었다면 null이 반환될 수 있습니다. |
-| `scopes`                 |  ✓  |    ✓    | `string[]` |                                   사용자로 부터 받은 권한                                   |
+사용자가 동의하지 않은 값은 `null`입니다.
+
+|                                                               | iOS | Android |        type        |                                 Description                                 |
+| ------------------------------------------------------------- | :-: | :-----: | :----------------: | :-------------------------------------------------------------------------: |
+| `id`                                                          |  ✓  |    ✓    | `number \| string` |                회원 번호. iOS는 `number`, Android는 `string`                |
+| `email`, `name`, `nickname`, `phoneNumber`                    |  ✓  |    ✓    |  `string \| null`  |                       이메일, 이름, 닉네임, 전화번호                        |
+| `profileImageUrl`, `thumbnailImageUrl`                        |  ✓  |    ✓    |  `string \| null`  |                           프로필 사진, 썸네일 URL                           |
+| `ageRange`, `birthyear`, `birthday`, `birthdayType`, `gender` |  ✓  |    ✓    |  `string \| null`  |                  연령대, 출생 연도, 생일, 생일 종류, 성별                   |
+| `isEmailValid`, `isEmailVerified`, `isKorean`                 |  ✓  |    ✓    |     `boolean`      | 이메일 유효 여부, 인증 여부, 내국인 여부. 카카오가 값을 주지 않으면 `false` |
+| `*NeedsAgreement`                                             |  ✓  |    ✓    |     `boolean?`     |                  해당 항목에 사용자의 동의가 필요한지 여부                  |
 
 #### 배송지 가져오기 - `shippingAddresses` => `KakaoShippingAddresses`
 
-|                     | iOS | Android |   type    |                Description                 |
-| ------------------- | :-: | :-----: | :-------: | :----------------------------------------: |
-| `userId`            |  ✓  |    ✓    | `string`  |                 사용자 Id                  |
-| `needsAgreement`    |  ✓  |    ✓    | `boolean` | 배송지 제공에 대한 사용자의 동의 필요 여부 |
-| `shippingAddresses` |  ✓  |    ✓    |  `Array`  |        사용자가 소유한 배송지 목록         |
+> **지원 종료 예정** — iOS와 Android의 `shippingAddresses`는 카카오의 배송지 조회 v1 API를 사용하며, 카카오는 **2027년 4월 6일**에 v1 지원을 종료합니다. 이후에는 호출이 실패합니다. v2는 배송지 목록 대신 배송지 하나만 반환합니다. 자세한 내용은 [카카오 공지](https://devtalk.kakao.com/t/api-v2-v1-shipping-address-api-v2-release-and-v1-end-of-support/151885)를 확인해주세요. 웹은 이미 v2를 사용합니다.
+
+|                     | iOS | Android |            type            |                Description                 |
+| ------------------- | :-: | :-----: | :------------------------: | :----------------------------------------: |
+| `userId`            |  ✓  |    ✓    | `number \| string \| null` |                 사용자 Id                  |
+| `needsAgreement`    |  ✓  |    ✓    |         `boolean`          | 배송지 제공에 대한 사용자의 동의 필요 여부 |
+| `shippingAddresses` |  ✓  |    ✓    |          `Array`           |        사용자가 소유한 배송지 목록         |
 
 ##### 배송지 정보 (KakaoShippingAddress)
 
-|                        | iOS | Android |   type    |                                Description                                |
-| ---------------------- | :-: | :-----: | :-------: | :-----------------------------------------------------------------------: |
-| `id`                   |  ✓  |    ✓    | `string`  |                               배송지 아이디                               |
-| `name`                 |  ✓  |    ✓    | `string`  |                                 배송지명                                  |
-| `isDefault`            |  ✓  |    ✓    | `boolean` |                             기본 배송지 여부                              |
-| `updatedAt`            |  ✓  |    ✓    |  `Date`   |                        마지막 배송지정보 수정시각                         |
-| `type`                 |  ✓  |    ✓    | `string`  |                           배송지 타입(Old, New)                           |
-| `baseAddress`          |  ✓  |    ✓    | `string`  |               주소 검색을 통해 자동으로 입력되는 기본 주소                |
-| `detailAddress`        |  ✓  |    ✓    | `string`  |                      기본 주소에 추가하는 상세 주소                       |
-| `receiverName`         |  ✓  |    ✓    | `string`  |                                수령인 이름                                |
-| `receiverPhoneNumber1` |  ✓  |    ✓    | `string`  |                               수령인 연락처                               |
-| `receiverPhoneNumber2` |  ✓  |    ✓    | `string`  |                            수령인 추가 연락처                             |
-| `zoneNumber`           |  ✓  |    ✓    | `string`  | 도로명 주소 우편번호. 배송지 타입이 NEW(도로명 주소)인 경우 반드시 존재함 |
-| `zipCode`              |  ✓  |    ✓    | `string`  |  지번 주소 우편번호. 배송지 타입이 OLD(지번 주소)여도 값이 없을 수 있음   |
+|                        | iOS | Android |        type        |                                Description                                |
+| ---------------------- | :-: | :-----: | :----------------: | :-----------------------------------------------------------------------: |
+| `id`                   |  ✓  |    ✓    | `number \| string` |                               배송지 아이디                               |
+| `name`                 |  ✓  |    ✓    |  `string \| null`  |                                 배송지명                                  |
+| `isDefault`            |  ✓  |    ✓    |     `boolean`      |                             기본 배송지 여부                              |
+| `updatedAt`            |  ✓  |    ✓    |  `string \| null`  |                        마지막 배송지정보 수정시각                         |
+| `type`                 |  ✓  |    ✓    |  `string \| null`  |                           배송지 타입(Old, New)                           |
+| `baseAddress`          |  ✓  |    ✓    |  `string \| null`  |               주소 검색을 통해 자동으로 입력되는 기본 주소                |
+| `detailAddress`        |  ✓  |    ✓    |  `string \| null`  |                      기본 주소에 추가하는 상세 주소                       |
+| `receiverName`         |  ✓  |    ✓    |  `string \| null`  |                                수령인 이름                                |
+| `receiverPhoneNumber1` |  ✓  |    ✓    |  `string \| null`  |                               수령인 연락처                               |
+| `receiverPhoneNumber2` |  ✓  |    ✓    |  `string \| null`  |                            수령인 추가 연락처                             |
+| `zoneNumber`           |  ✓  |    ✓    |  `string \| null`  | 도로명 주소 우편번호. 배송지 타입이 NEW(도로명 주소)인 경우 반드시 존재함 |
+| `zipCode`              |  ✓  |    ✓    |  `string \| null`  |  지번 주소 우편번호. 배송지 타입이 OLD(지번 주소)여도 값이 없을 수 있음   |
 
 #### 서비스 약관 동의 내역 확인하기 -> `serviceTerms` => `KakaoUserServiceTerms`
 
@@ -367,15 +386,17 @@ react-native-web에서는 app과 다르게 restApikey, redirecturl을 code와 �
 
 ## Methods (Web)
 
-| Func                  |                 Param                  |             Return              | Description          |
-| :-------------------- | :------------------------------------: | :-----------------------------: | :------------------- |
-| login                 | restApiKeyWeb, redirectUrlWeb, codeWeb |   Promise{KakaoOAuthWebToken}   | 로그인               |
-| loginWithKakaoAccount |                                        |                                 | 웹 지원 x            |
-| getProfile            |                tokenWeb                |      Promise{KakaoProfile}      | 프로필 불러오기      |
-| shippingAddresses     |                tokenWeb                | Promise{KakaoShippingAddresses} | 배송지 정보 불러오기 |
-| logout                |                tokenWeb                |         Promise{string}         | 로그아웃             |
-| unlink                |                tokenWeb                |         Promise{string}         | 연결끊기             |
-| getAccessToken        |                                        |                                 | 웹 지원 x            |
+| Func                                                      |                 Param                  |                Return                 | Description                                                       |
+| :-------------------------------------------------------- | :------------------------------------: | :-----------------------------------: | :---------------------------------------------------------------- |
+| login                                                     | restApiKeyWeb, redirectUrlWeb, codeWeb |      Promise{KakaoOAuthWebToken}      | 로그인                                                            |
+| getProfile                                                |                tokenWeb                |     Promise{KakaoProfileWebType}      | 프로필 불러오기                                                   |
+| shippingAddresses                                         |                tokenWeb                | Promise{KakaoShippingAddressWebType}  | 배송지 하나 불러오기 (v2)                                         |
+| serviceTerms                                              |                tokenWeb                | Promise{KakaoUserServiceTermsWebType} | 서비스 약관 동의 내역 확인하기                                    |
+| logout                                                    |                tokenWeb                |            `{id: number}`             | 로그아웃. 타입은 `string`이지만 카카오의 응답이 그대로 전달됩니다 |
+| unlink                                                    |                tokenWeb                |            `{id: number}`             | 연결끊기. 타입은 `string`이지만 카카오의 응답이 그대로 전달됩니다 |
+| loginWithKakaoAccount, loginWithNewScopes, getAccessToken |                                        |                                       | 웹 지원 x                                                         |
+
+카카오 서버가 오류로 응답하면 reject됩니다. 에러의 `message`는 카카오가 보낸 메시지, `status`는 HTTP 상태 코드, `body`는 응답 본문입니다.
 
 ## Usage
 
@@ -407,10 +428,10 @@ const getKakaoShippingAddresses = async (): Promise<void> => {
 };
 
 const getKakaoServiceTerms = async (): Promise<void> => {
-  const serviceTerms: KakaoUserServiceTerms = await serviceTerms();
+  const terms: KakaoUserServiceTerms = await serviceTerms();
 
-  setResult(JSON.stringify(serviceTerms))
-}
+  setResult(JSON.stringify(terms));
+};
 
 const unlinkKakao = async (): Promise<void> => {
   const message = await unlink();
@@ -421,23 +442,29 @@ const unlinkKakao = async (): Promise<void> => {
 
 ### How to run example project
 
-1. `clone` 받은 레포에서 `KakaoLoginExample` 폴더로 이동합니다
+Node.js 22.13 이상의 22 버전, 24.3 이상의 24 버전 또는 26 이상이 필요합니다. 예제는 상위 폴더의 라이브러리를 링크로 사용하므로, 라이브러리 코드를 수정하면 예제에 바로 반영됩니다.
+
+1. `clone` 받은 레포에서 `KakaoLoginExample` 폴더로 이동해 필요한 모듈을 설치합니다
 
    ```bash
    cd KakaoLoginExample
-   ```
-
-2. 필요한 모듈을 설치 합니다(`preinstall`이 실행됩니다)
-
-   ```bash
    yarn
    ```
 
-3. 프로젝트 실행
+2. iOS는 CocoaPods도 설치합니다
 
-- `KAKAO_APP_KEY`등 필요한 SDK 연동 설정은 기본으로 되어 있습니다.
-  - 본인 앱의 키로 변경하고 테스트 하셔도 무방합니다. 단 `PR`을 날리실 때는 삭제하고 날려주세요.
-- `yarn start`
-- `yarn ios` or `yarn android`로 앱 실행
-  - `iOS` 앱이 실행되지 않을 때는 `XCode`를 열고 테스트 해주세요. 이는 RN `0.64.0`에서 발생되고 있는 문제입니다.
-- ios의 경우 `ios`폴더에서 `pod install`을 먼저 실행해 주세요. 프로젝트 폴더에서 `npx pod-install`로 이용하셔도 무방합니다.
+   ```bash
+   cd ios && pod install && cd ..
+   ```
+
+3. 프로젝트를 실행합니다
+
+   ```bash
+   yarn start   # Metro
+   yarn android # 또는 yarn ios
+   yarn web     # http://localhost:3000
+   ```
+
+- `KAKAO_APP_KEY` 등 필요한 SDK 연동 설정은 기본으로 되어 있습니다.
+- 웹 예제의 샘플 REST API 키는 카카오에서 정지되어 로그인할 수 없습니다. `src/pages/Intro.web.tsx`의 `RestApiKey`를 본인 앱의 키로 바꿔 주세요.
+- 본인 앱의 키로 변경하고 테스트하셔도 무방합니다. 단 `PR`을 날리실 때는 되돌리고 날려주세요.

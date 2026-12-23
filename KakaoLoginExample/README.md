@@ -1,22 +1,14 @@
-#### React-native-web
+# KakaoLoginExample
 
-1.RestApiKey랑 redirectUrl을 포함한 아래 링크로 href 링크를 열어서 code를 가져옵니다
-const kakaoUrl = `https://kauth.kakao.com/oauth/authorize?client_id=${restApiKey}&redirect_uri=${redirectUrl}&response_type=code`;
+`@react-native-seoul/kakao-login`의 예제 앱입니다. 실행 방법은 [상위 폴더의 README](../README.md#how-to-run-example-project)를 확인해주세요.
 
-redirectUrl이 http://localhost:3000 일때 아래와같이 redirectUrl에 code파라미터가 붙은 url이 들어와집니다
+- `src/pages/Intro.tsx` — iOS, Android 화면
+- `src/pages/Intro.web.tsx` — 웹 화면 (`yarn web`, Vite)
 
-http://localhost:3000/?code=Ss32OM1_yUybn5dtEQ-XT8EZfV24BKC_GIeIvFPz7_wHorYXtij9JFQcMuGtGdzxQc3Vlwopb1UAAAGCizvuCw
-code= 뒤쪽부분을 split해서 토큰 발급시 필요한 code를 얻을 수 있습니다
-react-native-web에서는 app과 다르게 restApikey, redirecturl을 code와 같이 직접 넣어줘야 합니다
+React Native 템플릿과 다른 부분은 다음과 같습니다.
 
-
-## Methods (Web)
-
-| Func                  | Param |            Return             | Description                                                                                                        |
-| :-------------------- | :---: | :---------------------------: | :----------------------------------------------------------------------------------------------------------------- |
-| login                 |   restApiKeyWeb, redirectUrlWeb, codeWeb    |   Promise{KakaoOAuthWebToken} | 로그인                                                    |
-| loginWithKakaoAccount |       |      | 웹 지원 x |
-| getProfile            |    tokenWeb   |     Promise{KakaoProfile}     | 프로필 불러오기                                                                                                    |
-| logout                |    tokenWeb   |        Promise{string}        | 로그아웃                                                                                                           |
-| unlink                |   tokenWeb    |        Promise{string}        | 연결끊기                                                                                                           |
-| getAccessToken        |       |  | 웹 지원 x  
+- `metro.config.js`, `tsconfig.json`, `vite.config.mjs` — 상위 폴더의 라이브러리를 링크로 사용하기 위한 설정
+- `android/build.gradle` — 카카오 Maven 저장소
+- `AndroidManifest.xml`, `strings.xml` — 네이티브 앱 키와 `AuthCodeHandlerActivity`
+- `Info.plist`, `SceneDelegate.swift` — 네이티브 앱 키, URL Scheme, 카카오톡에서 돌아오는 URL 처리
+- iOS는 Swift Package Manager 대신 CocoaPods를 사용합니다. 이 라이브러리가 podspec으로 배포되기 때문입니다.

@@ -21,8 +21,8 @@ export default IntroView;
 
 const styles = StyleSheet.create({
   container: {
-    flexDirection: "column",
-    width: "100%",
+    flexDirection: 'column',
+    width: '100%',
     padding: 24,
-  }
+  },
 });

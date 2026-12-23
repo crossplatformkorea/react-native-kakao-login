@@ -1,6 +1,5 @@
-import React, {useEffect, useState} from 'react';
-import {useLocation} from 'react-router-dom';
-import {View} from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View } from 'react-native';
 import {
   login,
   getProfile as getKakaoProfile,
@@ -14,14 +13,66 @@ const redirectUrl = 'http://localhost:3000';
 const kakaoUrl = `https://kauth.kakao.com/oauth/authorize?client_id=${RestApiKey}&redirect_uri=${redirectUrl}&response_type=code`;
 
 function Login() {
-  const location = useLocation();
   const [token, setToken] = useState<string>('');
   const [type, setType] = useState<'login' | 'profile' | 'logout' | 'unlink'>();
   const [state, setState] = useState<any>();
+  const [error, setError] = useState('');
 
-  const signInWithKakao = async (codeWeb: string): Promise<void> => {
+  /** Runs a call and shows why it failed. */
+  const run = async (call: () => Promise<void>): Promise<void> => {
+    setError('');
+
     try {
-      const {access_token} = await login({
+      await call();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const withToken = (call: () => Promise<void>): void => {
+    if (!token) {
+      setError('로그인을 먼저 진행해 주세요');
+      return;
+    }
+
+    run(call);
+  };
+
+  const signOutWithKakao = () =>
+    withToken(async () => {
+      setState(await logout(token));
+      setType('logout');
+      setToken('');
+    });
+
+  const getProfile = () =>
+    withToken(async () => {
+      const data = await getKakaoProfile(token);
+      setType('profile');
+      setState(data.properties);
+    });
+
+  const unlinkKakao = () =>
+    withToken(async () => {
+      setState(await unlink(token));
+      setType('unlink');
+      setToken('');
+    });
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const codeWeb = params.get('code');
+
+    // A code works once, so a reload must not send it again
+    window.history.replaceState(null, '', window.location.pathname);
+
+    if (!codeWeb) {
+      setError(params.get('error_description') ?? params.get('error') ?? '');
+      return;
+    }
+
+    run(async () => {
+      const { access_token } = await login({
         restApiKeyWeb: RestApiKey,
         redirectUrlWeb: redirectUrl,
         codeWeb,
@@ -29,59 +80,7 @@ function Login() {
       setType('login');
       setState(access_token);
       setToken(access_token);
-    } catch (error) {
-      console.log(error, 'error');
-    }
-  };
-
-  const signOutWithKakao = async (tokenWeb: string): Promise<void> => {
-    if (!tokenWeb) {
-      alert('로그인을 먼저 진행해 주세요');
-      return;
-    }
-    try {
-      const message = await logout(tokenWeb);
-      setType('logout');
-      setState(message);
-      setToken('');
-    } catch (err) {
-      console.error('signOut error', err);
-    }
-  };
-
-  const getProfile = async (tokenWeb: string): Promise<void> => {
-    if (!tokenWeb) {
-      alert('로그인을 먼저 진행해 주세요');
-      return;
-    }
-    try {
-      const data = await getKakaoProfile(tokenWeb);
-      setType('profile');
-      setState(data.properties);
-    } catch (error) {
-      console.log(error, 'error');
-    }
-  };
-
-  const unlinkKakao = async (tokenWeb: string): Promise<void> => {
-    if (!tokenWeb) {
-      alert('로그인을 먼저 진행해 주세요');
-      return;
-    }
-    try {
-      const message = await unlink(tokenWeb);
-      setType('unlink');
-      setState(message);
-      setToken('');
-    } catch (err) {
-      console.error('signOut error', err);
-    }
-  };
-
-  useEffect(() => {
-    if (location.search) {
-      signInWithKakao(location.search.split('code=')[1]);
-    }
+    });
   }, []);
 
   return (
@@ -92,8 +91,14 @@ function Login() {
         justifyContent: 'center',
         alignItems: 'center',
         alignSelf: 'center',
-      }}>
+      }}
+    >
       <ResultViewWeb type={type} state={state} />
+      {error ? (
+        <p role="alert" style={{ color: '#C62828' }}>
+          {error}
+        </p>
+      ) : null}
       <a
         href={kakaoUrl}
         style={{
@@ -104,11 +109,12 @@ function Login() {
           fontSize: 20,
           textDecoration: 'none',
           textAlign: 'center',
-        }}>
+        }}
+      >
         카카오 로그인
       </a>
       <button
-        onClick={() => getProfile(token)}
+        onClick={getProfile}
         style={{
           minWidth: 250,
           marginTop: 10,
@@ -118,11 +124,12 @@ function Login() {
           fontSize: 20,
           border: 'none',
           cursor: 'pointer',
-        }}>
+        }}
+      >
         프로필 조회
       </button>
       <button
-        onClick={() => unlinkKakao(token)}
+        onClick={unlinkKakao}
         style={{
           minWidth: 250,
           marginTop: 10,
@@ -132,11 +139,12 @@ function Login() {
           fontSize: 20,
           border: 'none',
           cursor: 'pointer',
-        }}>
+        }}
+      >
         링크 해제
       </button>
       <button
-        onClick={() => signOutWithKakao(token)}
+        onClick={signOutWithKakao}
         style={{
           minWidth: 250,
           marginTop: 10,
@@ -146,7 +154,8 @@ function Login() {
           fontSize: 20,
           border: 'none',
           cursor: 'pointer',
-        }}>
+        }}
+      >
         로그아웃
       </button>
     </View>

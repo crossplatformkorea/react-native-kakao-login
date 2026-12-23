@@ -15,6 +15,9 @@ import KakaoSDKUser
 @objc(RNKakaoLogins)
 class RNKakaoLogins: NSObject {
 
+    /// Rejects the login that waits for KakaoTalk to return. Main queue only.
+    private var rejectPendingTalkLogin: (() -> Void)?
+
     public override init() {
         super.init()
 
@@ -184,7 +187,25 @@ class RNKakaoLogins: NSObject {
                 return
             }
 
+            // The SDK keeps one completion handler for KakaoTalk, so a second
+            // login drops the handler of the first. That happens when the user
+            // comes back without finishing and tries again. Reject the first
+            // here, or its promise stays pending forever.
+            self.rejectPendingTalkLogin?()
+
+            var isPending = true
+            self.rejectPendingTalkLogin = {
+                isPending = false
+                let error = SdkError(reason: .Cancelled, message: "replaced by a new login request")
+                reject("RNKakaoLogins", RNKakaoLogins.describe(error), error)
+            }
+
             UserApi.shared.loginWithKakaoTalk(nonce: nonce) {(oauthToken, error) in
+                // Already rejected, because a newer login replaced this one.
+                guard isPending else { return }
+                isPending = false
+                self.rejectPendingTalkLogin = nil
+
                 // KakaoTalk is installed but cannot finish the login — most
                 // often because no account is signed in there. The SDK's own
                 // guidance is to retry on the web, except when the user backed
@@ -291,7 +312,7 @@ class RNKakaoLogins: NSObject {
                     reject("RNKakaoLogins", RNKakaoLogins.describe(error), error)
                 }
                 else {
-                    resolve([
+                    var profile: [String: Any] = [
                         "id": user?.id as Any,
                         "name": user?.kakaoAccount?.name as Any,
                         "email": user?.kakaoAccount?.email as Any,
@@ -304,18 +325,26 @@ class RNKakaoLogins: NSObject {
                         "birthdayType": user?.kakaoAccount?.birthdayType?.rawValue as Any,
                         "birthyear": user?.kakaoAccount?.birthyear as Any,
                         "gender": user?.kakaoAccount?.gender?.rawValue as Any,
-                        "isEmailValid": user?.kakaoAccount?.isEmailValid as Any,
-                        "isEmailVerified": user?.kakaoAccount?.isEmailVerified as Any,
-                        "isKorean": user?.kakaoAccount?.isKorean as Any,
-                        "ageRangeNeedsAgreement": user?.kakaoAccount?.ageRangeNeedsAgreement as Any,
-                        "birthdayNeedsAgreement": user?.kakaoAccount?.birthdayNeedsAgreement as Any,
-                        "birthyearNeedsAgreement": user?.kakaoAccount?.birthyearNeedsAgreement as Any,
-                        "emailNeedsAgreement": user?.kakaoAccount?.emailNeedsAgreement as Any,
-                        "genderNeedsAgreement": user?.kakaoAccount?.genderNeedsAgreement as Any,
-                        "isKoreanNeedsAgreement": user?.kakaoAccount?.isKoreanNeedsAgreement as Any,
-                        "phoneNumberNeedsAgreement": user?.kakaoAccount?.phoneNumberNeedsAgreement as Any,
-                        "profileNeedsAgreement": user?.kakaoAccount?.profileNeedsAgreement as Any,
-                    ])
+                        "isEmailValid": user?.kakaoAccount?.isEmailValid ?? false,
+                        "isEmailVerified": user?.kakaoAccount?.isEmailVerified ?? false,
+                        "isKorean": user?.kakaoAccount?.isKorean ?? false,
+                    ]
+
+                    // Typed optional: leave out what Kakao did not send, as
+                    // `nil` would arrive in JavaScript as `null`.
+                    let needsAgreement: [String: Bool?] = [
+                        "ageRangeNeedsAgreement": user?.kakaoAccount?.ageRangeNeedsAgreement,
+                        "birthdayNeedsAgreement": user?.kakaoAccount?.birthdayNeedsAgreement,
+                        "birthyearNeedsAgreement": user?.kakaoAccount?.birthyearNeedsAgreement,
+                        "emailNeedsAgreement": user?.kakaoAccount?.emailNeedsAgreement,
+                        "genderNeedsAgreement": user?.kakaoAccount?.genderNeedsAgreement,
+                        "isKoreanNeedsAgreement": user?.kakaoAccount?.isKoreanNeedsAgreement,
+                        "phoneNumberNeedsAgreement": user?.kakaoAccount?.phoneNumberNeedsAgreement,
+                        "profileNeedsAgreement": user?.kakaoAccount?.profileNeedsAgreement,
+                    ]
+                    needsAgreement.forEach { profile[$0.key] = $0.value }
+
+                    resolve(profile)
                 }
             }
         }
@@ -334,7 +363,7 @@ class RNKakaoLogins: NSObject {
                 else {
                     resolve([
                         "userId": shippingAddresses?.userId as Any,
-                        "needsAgreement": shippingAddresses?.needsAgreement as Any,
+                        "needsAgreement": shippingAddresses?.needsAgreement ?? false,
                         "shippingAddresses": shippingAddresses?.shippingAddresses?.map { shippingAddress in [
                             "id": shippingAddress.id as Any,
                             "name": shippingAddress.name as Any,
@@ -348,7 +377,7 @@ class RNKakaoLogins: NSObject {
                             "receiverPhoneNumber2": shippingAddress.receiverPhoneNumber2 as Any,
                             "zoneNumber": shippingAddress.zoneNumber as Any,
                             "zipCode": shippingAddress.zipCode as Any,
-                        ]} as Any,
+                        ]} ?? [],
                     ])
                 }
             }
