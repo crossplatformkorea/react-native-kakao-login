@@ -7,7 +7,7 @@
     "removeComments": false,
     "sourceMap": false,
     "module": "es2015",
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "target": "es5",
     "skipLibCheck": true,
     "allowSyntheticDefaultImports": true,

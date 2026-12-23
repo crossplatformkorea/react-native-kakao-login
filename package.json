@@ -33,7 +33,7 @@
     "react-native": "*"
   },
   "devDependencies": {
-    "@expo/config-plugins": "^57.0.6",
+    "@expo/config-plugins": "^58.0.15",
     "@react-native/eslint-config": "^0.89.1",
     "@types/jest": "^30.0.0",
     "@types/node": "^22.20.8",
