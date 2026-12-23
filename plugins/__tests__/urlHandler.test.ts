@@ -155,4 +155,29 @@ class SceneDelegate: ExpoAppSceneDelegate {
     expect(result).toBe(contents);
     expect(hasSwiftKakaoUrlHandler(result)).toBe(false);
   });
+
+  it('makes the override as accessible as a public class', () => {
+    const result = addKakaoUrlHandlerToSceneDelegate(
+      `internal import Expo
+
+public class SceneDelegate: ExpoAppSceneDelegate {
+}
+`,
+    );
+
+    expect(result).toContain('  public override func scene(');
+  });
+
+  it('keeps a body written on one line apart from the handler', () => {
+    const result = addKakaoUrlHandlerToAppDelegate(
+      `import Expo
+
+class AppDelegate: ExpoAppDelegate {
+  func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool { return true }
+}
+`,
+    );
+
+    expect(result).toMatch(/\}\n return true \}/);
+  });
 });

@@ -129,16 +129,15 @@ const modifyAppDelegate: ConfigPlugin = (config) => {
     );
 
     const sceneDelegatePath = getSceneDelegatePath(props.modRequest);
-    const isHandledByScene =
-      existsSync(sceneDelegatePath) &&
-      hasSwiftKakaoUrlHandler(await readFileAsync(sceneDelegatePath));
+    // iOS hands the URL to the scene delegate of an app that has one, and never
+    // calls the function in AppDelegate then.
+    const receivingDelegate = existsSync(sceneDelegatePath)
+      ? await readFileAsync(sceneDelegatePath)
+      : props.modResults.contents;
 
     // Without a handler the prebuild still succeeds, but `login()` never
     // settles once KakaoTalk returns to the app. Say so here instead.
-    if (
-      !isHandledByScene &&
-      !hasSwiftKakaoUrlHandler(props.modResults.contents)
-    ) {
+    if (!hasSwiftKakaoUrlHandler(receivingDelegate)) {
       WarningAggregator.addWarningIOS(
         '@react-native-seoul/kakao-login',
         'Could not find where to handle the KakaoTalk callback URL, so login() will not complete after KakaoTalk returns to the app. Handle it in AppDelegate.swift or SceneDelegate.swift yourself.',

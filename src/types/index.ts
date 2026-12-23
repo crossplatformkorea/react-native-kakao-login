@@ -38,7 +38,8 @@ export type KakaoLoginOptions = {
 export type KakaoOAuthToken = {
   accessToken: string;
   refreshToken: string;
-  idToken: string;
+  /** Empty on iOS and `null` on Android without OpenID Connect. */
+  idToken: string | null;
   /** `yyyy-MM-dd HH:mm:ss` in the device's time zone. */
   accessTokenExpiresAt: string;
   /** `yyyy-MM-dd HH:mm:ss` in the device's time zone. */
@@ -48,12 +49,14 @@ export type KakaoOAuthToken = {
 
 export type KakaoAccessTokenInfo = {
   accessToken: string;
-  expiresIn: string;
+  /** Seconds. A number on iOS and a string on Android. */
+  expiresIn: number | string;
 };
 
 /** Values the user did not agree to share are `null`. */
 export type KakaoProfile = {
-  id: number;
+  /** A number on iOS and a string on Android. */
+  id: number | string;
   email: string | null;
   name: string | null;
   nickname: string | null;
@@ -105,14 +108,16 @@ export type KakaoProfileWebType = {
 };
 
 export type KakaoShippingAddresses = {
-  userId: string | null;
+  /** A number on iOS and a string on Android. */
+  userId: number | string | null;
   needsAgreement: boolean;
   shippingAddresses: KakaoShippingAddress[];
 };
 
 /** Values Kakao does not have are `null`. */
 export type KakaoShippingAddress = {
-  id: string;
+  /** A number on iOS and a string on Android. */
+  id: number | string;
   name: string | null;
   isDefault: boolean;
   updatedAt: string | null;
