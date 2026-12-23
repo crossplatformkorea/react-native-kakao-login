@@ -82,10 +82,14 @@ const WebKakaoLogins: KakaoLoginModuleInterface = {
   async loginWithKakaoAccount() {
     throw new Error('Web does not support `loginWithKakaoAccount`');
   },
+  async loginWithNewScopes() {
+    throw new Error('Web does not support `loginWithNewScopes`');
+  },
 };
 
 export const login = WebKakaoLogins.login;
 export const loginWithKakaoAccount = WebKakaoLogins.loginWithKakaoAccount;
+export const loginWithNewScopes = WebKakaoLogins.loginWithNewScopes;
 export const logout = WebKakaoLogins.logout;
 export const unlink = WebKakaoLogins.unlink;
 export const getProfile = WebKakaoLogins.getProfile;

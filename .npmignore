@@ -2,8 +2,18 @@
 .idea/
 gen/
 node_modules/
+.claude/
+.github/
+.vscode/
+android/gradle/
+android/gradlew
+android/gradlew.bat
 KakaoLoginExample/
 image/
+plugins/__tests__/
+src/__tests__/
+jest.config.js
+eslint.config.mjs
 android/.gradle/
 android/build/
 

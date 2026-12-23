@@ -84,75 +84,44 @@ const modifyAndroidStrings: ConfigPlugin<KakaoLoginPluginProps> = (
   });
 };
 
+const GENERATED_MARK = '// set by @react-native-seoul/kakao-login';
+
+// Only the line this plugin wrote. An app may set the version by hand.
+const GENERATED_SDK_VERSION_REGEX = new RegExp(
+  `^ext\\.kakaoSdkVersion = .* ${GENERATED_MARK}\\n?`,
+  'gm',
+);
+
+/**
+ * Sets the `rootProject.ext.kakaoSdkVersion` that `android/build.gradle` of this
+ * library reads. The Android and iOS SDKs are versioned separately, so this is
+ * not driven by `overrideKakaoSDKVersion`.
+ */
+export const setKakaoAndroidSdkVersion = (
+  contents: string,
+  version?: string,
+): string => {
+  const withoutVersion = contents.replace(GENERATED_SDK_VERSION_REGEX, '');
+
+  if (!version) {
+    return withoutVersion;
+  }
+
+  return `${withoutVersion.trimEnd()}\n\next.kakaoSdkVersion = "${version}" ${GENERATED_MARK}\n`;
+};
+
 const modifyProjectBuildGradle: ConfigPlugin<KakaoLoginPluginProps> = (
   config,
   props,
 ) => {
-  if (props.overrideKakaoSDKVersion) {
-    config = withProjectBuildGradle(config, (config) => {
-      const regex = /project.ext {.*\n.*set\('react-native', \[\n.*\]\)\n.*\}/s;
-      const match = regex.exec(config.modResults.contents)?.[0];
-      let newMatch: string;
+  return withProjectBuildGradle(config, (config) => {
+    config.modResults.contents = setKakaoAndroidSdkVersion(
+      config.modResults.contents,
+      props.overrideKakaoAndroidSDKVersion,
+    );
 
-      if (match) {
-        const kakaoSDKRegex = /kakao: \[\n.*\n.*\]/;
-        const kakaoSDKMatch = kakaoSDKRegex.exec(match)?.[0];
-
-        if (kakaoSDKMatch) {
-          newMatch = match.replace(
-            kakaoSDKRegex,
-            `kakao: [
-                sdk: "${props.overrideKakaoSDKVersion}",
-            ]`,
-          );
-
-          config.modResults.contents = config.modResults.contents.replace(
-            regex,
-            newMatch,
-          );
-        } else {
-          const endRegex = /\],\n *\]\)\n *}/s;
-          const endMatch = endRegex.exec(match)?.[0];
-
-          if (endMatch) {
-            newMatch = match.replace(
-              endRegex,
-              `kakao: [
-                sdk: "${props.overrideKakaoSDKVersion}",
-            ],
-        ],
-    ])
-}`,
-            );
-
-            config.modResults.contents = config.modResults.contents.replace(
-              regex,
-              newMatch,
-            );
-          }
-        }
-
-        return config;
-      }
-
-      config.modResults.contents = config.modResults.contents.concat(
-        `
-project.ext {
-    set('react-native', [
-        versions: [
-            kakao: [
-                sdk: "${props.overrideKakaoSDKVersion}",
-            ],
-        ],
-    ])
-}`,
-      );
-
-      return config;
-    });
-  }
-
-  return config;
+    return config;
+  });
 };
 
 export const withAndroidKakaoLogin: ConfigPlugin<KakaoLoginPluginProps> = (

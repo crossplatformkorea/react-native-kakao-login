@@ -17,6 +17,15 @@ export interface KakaoLoginModuleInterface {
   loginWithKakaoAccount(): Promise<KakaoOAuthToken>;
   loginWithKakaoAccount(props: KakaoLoginOptions): Promise<KakaoOAuthToken>;
 
+  /**
+   * Asks the signed-in user to agree to scopes they have not agreed to yet, and
+   * resolves with a new token. See the `*NeedsAgreement` fields of `KakaoProfile`.
+   */
+  loginWithNewScopes(
+    scopes: string[],
+    props?: KakaoLoginOptions,
+  ): Promise<KakaoOAuthToken>;
+
   shippingAddresses(): Promise<KakaoShippingAddresses>;
 
   serviceTerms(): Promise<KakaoUserServiceTerms>;
@@ -29,30 +38,36 @@ export type KakaoLoginOptions = {
 export type KakaoOAuthToken = {
   accessToken: string;
   refreshToken: string;
-  idToken: string;
-  accessTokenExpiresAt: Date;
-  refreshTokenExpiresAt: Date;
+  /** Empty on iOS and `null` on Android without OpenID Connect. */
+  idToken: string | null;
+  /** `yyyy-MM-dd HH:mm:ss` in the device's time zone. */
+  accessTokenExpiresAt: string;
+  /** `yyyy-MM-dd HH:mm:ss` in the device's time zone. */
+  refreshTokenExpiresAt: string;
   scopes: string[];
 };
 
 export type KakaoAccessTokenInfo = {
   accessToken: string;
-  expiresIn: string;
+  /** Seconds. A number on iOS and a string on Android. */
+  expiresIn: number | string;
 };
 
+/** Values the user did not agree to share are `null`. */
 export type KakaoProfile = {
-  id: number;
-  email: string;
-  name: string;
-  nickname: string;
-  profileImageUrl: string;
-  thumbnailImageUrl: string;
-  phoneNumber: string;
-  ageRange: string;
-  birthday: string;
-  birthdayType: string;
-  birthyear: string;
-  gender: string;
+  /** A number on iOS and a string on Android. */
+  id: number | string;
+  email: string | null;
+  name: string | null;
+  nickname: string | null;
+  profileImageUrl: string | null;
+  thumbnailImageUrl: string | null;
+  phoneNumber: string | null;
+  ageRange: string | null;
+  birthday: string | null;
+  birthdayType: string | null;
+  birthyear: string | null;
+  gender: string | null;
   isEmailValid: boolean;
   isEmailVerified: boolean;
   isKorean: boolean;
@@ -93,24 +108,27 @@ export type KakaoProfileWebType = {
 };
 
 export type KakaoShippingAddresses = {
-  userId: string;
+  /** A number on iOS and a string on Android. */
+  userId: number | string | null;
   needsAgreement: boolean;
   shippingAddresses: KakaoShippingAddress[];
 };
 
+/** Values Kakao does not have are `null`. */
 export type KakaoShippingAddress = {
-  id: string;
-  name: string;
+  /** A number on iOS and a string on Android. */
+  id: number | string;
+  name: string | null;
   isDefault: boolean;
-  updatedAt: string;
-  type: string;
-  baseAddress: string;
-  detailAddress: string;
-  receiverName: string;
-  receiverPhoneNumber1: string;
-  receiverPhoneNumber2: string;
-  zoneNumber: string;
-  zipCode: string;
+  updatedAt: string | null;
+  type: string | null;
+  baseAddress: string | null;
+  detailAddress: string | null;
+  receiverName: string | null;
+  receiverPhoneNumber1: string | null;
+  receiverPhoneNumber2: string | null;
+  zoneNumber: string | null;
+  zipCode: string | null;
 };
 
 export declare type KakaoAllowedServiceTerms = {
@@ -125,10 +143,10 @@ export declare type KakaoAppServiceTerms = {
 };
 
 export declare type KakaoServiceTerms = {
-  agreed: string;
+  agreed: boolean;
   agreedAt?: string;
-  required: string;
-  revocable: string;
+  required: boolean;
+  revocable: boolean;
   tag: string;
 };
 
