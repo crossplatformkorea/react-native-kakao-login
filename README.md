@@ -49,13 +49,13 @@ iOS의 경우 `yarn add @react-native-seoul/kakao-login` 이후 `npx pod-install
 
 #### Swift Package Manager
 
-React Native의 Swift Package Manager(SwiftPM) 연동을 사용하는 앱도 지원합니다. React Native 0.89부터 새로 만든 앱은 SwiftPM이 기본이며, 설치 후 `pod install` 없이 `yarn ios`로 빌드하면 됩니다. Xcode에서 바로 빌드하면 첫 빌드가 `Build again` 오류로 멈출 수 있으며, 이때는 한 번 더 빌드하면 됩니다. React Native 0.89 이상을 쓰는 기존 CocoaPods 앱은 아래 명령어로 전환할 수 있습니다.
+React Native의 Swift Package Manager(SwiftPM) 연동을 사용하는 앱도 지원합니다. React Native 0.88 이상이 필요하며, 설치 후 `pod install` 없이 `yarn ios`로 빌드하면 됩니다. Xcode에서 바로 빌드하면 첫 빌드가 `Build again` 오류로 멈출 수 있으며, 이때는 한 번 더 빌드하면 됩니다. 기존 CocoaPods 앱은 아래 명령어로 전환할 수 있습니다.
 
 ```bash
 npx react-native spm add --deintegrate
 ```
 
-- React Native 0.89.1에서 확인했으며, iOS 15.1 이상이 필요합니다.
+- React Native 0.89.1에서 확인했으며, iOS 15.1 이상이 필요합니다. React Native 0.87의 SwiftPM은 이 라이브러리가 쓰는 설정(`swiftpmConfig`)을 지원하지 않으므로 업그레이드하거나 CocoaPods를 사용하세요.
 - 카카오 SDK는 `2.22.7` 이상 `2.30.0` 미만에서 최신 버전이 설치됩니다. CocoaPods로는 카카오가 마지막으로 배포한 `2.22.7`까지만 사용할 수 있습니다.
 - `Podfile`과 관련된 아래 설정(`pod 'KakaoSDK…'`, `$KakaoSDKVersion`, `overrideKakaoSDKVersion`)은 CocoaPods에만 적용됩니다.
 
