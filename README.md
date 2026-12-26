@@ -49,7 +49,7 @@ iOS의 경우 `yarn add @react-native-seoul/kakao-login` 이후 `npx pod-install
 
 #### Swift Package Manager
 
-React Native의 Swift Package Manager(SwiftPM) 연동을 사용하는 앱도 지원합니다. React Native 0.89부터 새로 만든 앱은 SwiftPM이 기본이며, 설치 후 `pod install` 없이 바로 빌드하면 됩니다. 기존 CocoaPods 앱은 아래 명령어로 전환할 수 있습니다.
+React Native의 Swift Package Manager(SwiftPM) 연동을 사용하는 앱도 지원합니다. React Native 0.89부터 새로 만든 앱은 SwiftPM이 기본이며, 설치 후 `pod install` 없이 `yarn ios`로 빌드하면 됩니다. Xcode에서 바로 빌드하면 첫 빌드가 `Build again` 오류로 멈출 수 있으며, 이때는 한 번 더 빌드하면 됩니다. React Native 0.89 이상을 쓰는 기존 CocoaPods 앱은 아래 명령어로 전환할 수 있습니다.
 
 ```bash
 npx react-native spm add --deintegrate

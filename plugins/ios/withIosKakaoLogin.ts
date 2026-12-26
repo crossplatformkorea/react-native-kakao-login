@@ -183,7 +183,7 @@ const modifyPodfile: ConfigPlugin<KakaoLoginPluginProps> = (config, props) => {
     const iosPath = _props.modRequest.platformProjectRoot;
     const podfilePath = `${iosPath}/Podfile`;
 
-    // An app that uses Swift Package Manager has no Podfile.
+    // A project that uses Swift Package Manager may have no Podfile.
     if (!existsSync(podfilePath)) {
       if (props.overrideKakaoSDKVersion) {
         WarningAggregator.addWarningIOS(
