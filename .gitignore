@@ -56,3 +56,6 @@ plugins/**/*.d.ts
 ios/Pods
 
 .watchman*
+
+# Notes of the loop-enhance skill
+/tmp/

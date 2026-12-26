@@ -3,6 +3,8 @@
 gen/
 node_modules/
 .claude/
+.codex/
+tmp/
 .github/
 .vscode/
 android/gradle/
