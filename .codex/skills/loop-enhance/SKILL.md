@@ -33,17 +33,18 @@ These wait for the maintainer, written up as a proposal while the rounds go on:
 
 ## Prepare
 
-1. Fetch, and start a new `chore/<kebab-case>` branch from `origin/main`. If the checkout
-   holds someone's unfinished work, leave it alone and use a separate worktree.
+1. Fetch. When the log shows an interrupted run, go on in its branch and worktree.
+   Otherwise start a new `chore/<kebab-case>` branch from `origin/main`. If the checkout holds
+   someone's unfinished work, leave it alone and use a separate worktree.
 2. Read `README.md`, `KakaoLoginExample/README.md` and the top of `CHANGELOG.md`.
 3. List the open PRs and issues, so no round redoes work in flight.
 4. Open the log, `tmp/loop-enhance/log.md` in the main checkout (Git ignores it;
    `git worktree list` shows the main checkout first). Read what earlier runs
    tried, left for later and asked, and the maintainer's answers.
 
-Write to the log after every step, so an interrupted run resumes from it: round,
-person, what was run, each finding with its verdict, the fix and its proof, what
-is left.
+Write to the log after every step, so an interrupted run resumes from it: branch
+and worktree, round, person, what was run, each finding with its verdict, the fix
+and its proof, what is left.
 
 ## Who Plays Each Round
 
@@ -61,7 +62,8 @@ time.
 | 7 | Developer who tests their app | TypeScript and Flow types against real answers, optional fields, mocking the module in Jest, both architectures |
 | 8 | Contributor and maintainer | Set up the example app from the README, then take five leads others left behind, open issues first |
 
-No round signs in with a real account. Drive rounds 3 and 4 as far as the example app
+Pack with `yarn install && yarn build && npm pack`: without the build the package has no
+JavaScript. No round signs in with a real account. Drive rounds 3 and 4 as far as the example app
 gets without one, and the rest through the native code and tests; write down where it
 stopped. That part is unverified.
 
@@ -104,11 +106,12 @@ gh issue list --state closed --search 'reason:"not planned"'
    same fault everywhere else: every method, iOS and Android, web, the config plugin and the setup by hand. react-native-naver-login often has the same fault: name it in the report. Fix them together, and change the
    guide with the code.
 5. **Prove it.** Repeat the step that failed. A code fix has a test that fails on
-   the old code. Run the checks below that cover the touched paths, then commit
-   that one fix alone, with its reason, so it can be taken back alone.
+   the old code. Run the checks below that cover the touched paths.
 6. **Teach it.** A fault no check caught gets a test or an audit. A request the
    maintainer had to repeat gets a rule in `README.md`. A limit that still stands
    gets its blocker named beside the code.
+7. **Commit** that one fix with what it teaches, alone and with its reason, so it can
+   be taken back alone.
 
 A round is over when its person finished the task or was blocked, and everything
 written down has a verdict. What does not fit goes to the log for the next visit.
@@ -132,7 +135,7 @@ a vendor's rule, read the vendor's current page or source too. Decide:
 
 | What the search shows | What to do |
 | --- | --- |
-| It contradicts its own docs or how a tool it uses works, or it loses a login | Fix it |
+| It loses a login, or it breaks what its docs promise and a test, a release note or the vendor confirms the docs | Fix it |
 | It was decided, and the reason holds | Leave the code. If the reason was hard to find, write it beside the code |
 | It was decided, but the reason is gone | Run the very case it was made for without it, then fix it. If that cannot run here, ask |
 | Current `main` already solves it, or the lead was wrong | Drop the lead and log why |
@@ -173,11 +176,12 @@ or account counts only for the part that ran.
 2. Have a fresh reviewer, a subagent where the host has one, read the final diff
    without your reasons and list every behavior and fact it changes, removes or
    narrows. Take back each one the log cannot justify.
-3. Stop the servers, simulators and browser tabs you started, and remove temporary
-   folders. With no commits, delete the branch and return to `main`. Otherwise
+3. Correct this file where a round showed a wrong or missing step, and commit it.
+4. Stop the servers, simulators and browser tabs you started, and remove temporary
+   folders, but keep the log. With no commits, remove the worktree if you made one,
+   then delete the branch; a checkout you switched goes back to `main`. Otherwise
    leave the branch for the maintainer, unless the request said to ship it.
 
 Report in the language of the request: what got better for whom, one line per
 round; every behavior that changed; the questions about intent; what is
-unverified; the proposals that wait; and the branch name. Correct this file when a
-round showed a wrong or missing step.
+unverified; the proposals that wait; and the branch name.
