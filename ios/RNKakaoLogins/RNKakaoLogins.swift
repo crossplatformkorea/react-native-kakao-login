@@ -12,6 +12,15 @@ import KakaoSDKCommon
 import KakaoSDKAuth
 import KakaoSDKUser
 
+// CocoaPods exposes React's types through the bridging header instead.
+#if SWIFT_PACKAGE
+import React
+#endif
+
+// `@usableFromInline` keeps the class symbol in optimized builds. Under SwiftPM
+// the Objective-C code that needs it is in another target. Do not use `public`:
+// apps would then see this class next to the one RNKakaoLogins.h declares.
+@usableFromInline
 @objc(RNKakaoLogins)
 class RNKakaoLogins: NSObject {
 
@@ -165,6 +174,8 @@ class RNKakaoLogins: NSObject {
         return false
     }
 
+    // The Kakao SDK requires the main actor for this call since 2.24.1.
+    @MainActor
     @objc(handleOpenUrl:)
     public static func handleOpenUrl(url:URL) -> Bool {
         return AuthController.handleOpenUrl(url: url)

@@ -181,7 +181,21 @@ const modifySceneDelegate: ConfigPlugin = (config) => {
 const modifyPodfile: ConfigPlugin<KakaoLoginPluginProps> = (config, props) => {
   config = withXcodeProject(config, async (_props) => {
     const iosPath = _props.modRequest.platformProjectRoot;
-    const podfile = await readFileAsync(`${iosPath}/Podfile`);
+    const podfilePath = `${iosPath}/Podfile`;
+
+    // An app that uses Swift Package Manager has no Podfile.
+    if (!existsSync(podfilePath)) {
+      if (props.overrideKakaoSDKVersion) {
+        WarningAggregator.addWarningIOS(
+          '@react-native-seoul/kakao-login',
+          '`overrideKakaoSDKVersion` only works with CocoaPods, so it was not used. This project has no Podfile.',
+        );
+      }
+
+      return _props;
+    }
+
+    const podfile = await readFileAsync(podfilePath);
 
     const removedPodfile = podfile.replace(KAKAO_SDK_VERSION_REGEX, '');
 
@@ -189,9 +203,9 @@ const modifyPodfile: ConfigPlugin<KakaoLoginPluginProps> = (config, props) => {
       const newPodfile = removedPodfile.concat(
         `${KAKAO_SDK_VERSION_STRING}="${props.overrideKakaoSDKVersion!}"\n`,
       );
-      await writeFileAsync(`${iosPath}/Podfile`, newPodfile);
+      await writeFileAsync(podfilePath, newPodfile);
     } else {
-      await writeFileAsync(`${iosPath}/Podfile`, removedPodfile);
+      await writeFileAsync(podfilePath, removedPodfile);
     }
 
     return _props;
