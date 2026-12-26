@@ -6,6 +6,9 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
 
+permissions:
+  contents: read
+
 jobs:
   check-lib-project:
     runs-on: ubuntu-latest
@@ -26,3 +29,68 @@ jobs:
 
     - name: Build typescript & flow
       run: yarn build
+
+  # Release, because the optimizer drops symbols that a Debug build keeps.
+  build-ios:
+    name: build-ios (${{ matrix.linker }})
+    runs-on: macos-26
+    timeout-minutes: 45
+
+    strategy:
+      fail-fast: false
+      matrix:
+        linker: [cocoapods, swiftpm]
+
+    defaults:
+      run:
+        working-directory: KakaoLoginExample
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: '22.x'
+        cache: 'yarn'
+        cache-dependency-path: '**/yarn.lock'
+
+    - name: Pack the library
+      working-directory: .
+      run: |
+        yarn install --frozen-lockfile
+        yarn build
+        npm pack --ignore-scripts
+
+    - name: Install modules
+      run: yarn install --frozen-lockfile
+
+    # The example links to the folder it is in, and React Native's SwiftPM tools
+    # follow that link forever. Use the package as npm would install it.
+    - name: Replace the link with the packed library
+      run: |
+        library=node_modules/@react-native-seoul/kakao-login
+        rm "$library"
+        mkdir "$library"
+        tar xzf ../react-native-seoul-kakao-login-*.tgz -C "$library" --strip-components 1
+
+    - name: Install pods
+      if: matrix.linker == 'cocoapods'
+      run: |
+        bundle install
+        cd ios && bundle exec pod install
+
+    - name: Switch the example to Swift Package Manager
+      if: matrix.linker == 'swiftpm'
+      run: npx react-native spm add --deintegrate --yes
+
+    - name: Build the example
+      run: |
+        if [ "${{ matrix.linker }}" = swiftpm ]; then
+          project=(-project ios/KakaoLogin.xcodeproj)
+        else
+          project=(-workspace ios/KakaoLogin.xcworkspace)
+        fi
+        xcodebuild build "${project[@]}" -scheme KakaoLogin -configuration Release \
+          -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+          -derivedDataPath ios/build/DerivedData -quiet \
+          ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGNING_ALLOWED=NO

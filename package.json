@@ -1,6 +1,6 @@
 {
   "name": "@react-native-seoul/kakao-login",
-  "version": "7.1.0",
+  "version": "7.2.0",
   "description": "React Native Module for Kakao Login",
   "main": "src/index",
   "types": "src/index.d.ts",
@@ -47,6 +47,9 @@
     "react-native": "^0.89.1",
     "ts-jest": "^29.4.11",
     "typescript": "~5.9.3"
+  },
+  "swiftpmConfig": {
+    "name": "kakao_login"
   },
   "resolutions": {
     "**/jest-config/glob": "^14.0.6",
