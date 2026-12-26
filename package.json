@@ -47,5 +47,12 @@
     "react-native": "^0.89.1",
     "ts-jest": "^29.4.11",
     "typescript": "~5.9.3"
+  },
+  "resolutions": {
+    "**/jest-config/glob": "^14.0.6",
+    "**/jest-runtime/glob": "^14.0.6",
+    "**/@jest/reporters/glob": "^14.0.6",
+    "**/test-exclude/glob": "^14.0.6",
+    "**/test-exclude/minimatch": "^11.0.8"
   }
 }
